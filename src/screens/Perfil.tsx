@@ -112,9 +112,24 @@ export function Perfil({ perfil, aoEditar }: { perfil: TPerfil; aoEditar: () => 
         <details><summary>Como tirar as fotos</summary><ul>{DICAS_FOTOS.map((x) => <li key={x}>{x}</li>)}</ul></details>
         <div className="fotos">
           {(['frente', 'lado', 'costas'] as const).map((l) => (
-            <button key={l} className="foto" onClick={() => setCamera(l)}>{fotos[l] ? <img src={fotos[l]} alt={l} /> : <span>📷 {l}</span>}</button>
+            <div key={l} className="foto-slot">
+              <button className="foto" onClick={() => setCamera(l)}>{fotos[l] ? <img src={fotos[l]} alt={l} /> : <span>📷 {l}</span>}</button>
+              {fotos[l] && <button className="foto-x" aria-label={`Remover foto ${l}`} onClick={() => setFotos((x) => ({ ...x, [l]: undefined }))}>✕</button>}
+            </div>
           ))}
         </div>
+        {perfil.fotos.some((f) => f.frente || f.lado || f.costas) && (
+          <details>
+            <summary>Fotos salvas</summary>
+            {[...perfil.fotos].filter((f) => f.frente || f.lado || f.costas).reverse().map((f) => (
+              <div key={f.data} className="item-refeicao">
+                {[f.frente, f.lado, f.costas].filter(Boolean).map((u, i) => <img key={i} src={u} alt="" />)}
+                <div><b>{new Date(f.data + 'T12:00').toLocaleDateString('pt-BR')}</b></div>
+                <button className="sec pequeno" aria-label="Apagar estas fotos" onClick={() => { if (confirm('Apagar as fotos deste dia? Não dá para desfazer.')) acoes.salvarPerfil({ ...perfil, fotos: perfil.fotos.filter((x) => x.data !== f.data) }) }}>🗑️</button>
+              </div>
+            ))}
+          </details>
+        )}
         <button disabled={!fotos.frente || ia.carregando} onClick={avaliar}>{ia.carregando ? 'Analisando…' : 'Salvar fotos e estimar gordura'}</button>
         <Erro texto={ia.erro} />
         {ultimaAval && (

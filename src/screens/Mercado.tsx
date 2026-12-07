@@ -63,7 +63,7 @@ export function Mercado({ perfil }: { perfil: Perfil }) {
         <h3>🧾 Conferir pela nota fiscal</h3>
         <p className="nota">Depois das compras, fotografe o cupom inteiro, bem iluminado e reto. A IA vê o que faltou, ajusta o cardápio e orienta sobre as besteirinhas.</p>
         {nota && <img className="foto-prato" src={nota} alt="nota" />}
-        <div className="opcoes"><BotaoFoto max={1600} rotulo={nota ? 'Trocar foto' : 'Fotografar nota fiscal'} aoEscolher={setNota} /></div>
+        <div className="opcoes"><BotaoFoto max={1600} rotulo={nota ? 'Trocar foto' : 'Fotografar nota fiscal'} aoEscolher={setNota} />{nota && <button className="sec" onClick={() => setNota(undefined)}>🗑️ Remover foto</button>}</div>
         {nota && <button disabled={ia.carregando} onClick={lerNota}>{ia.carregando ? 'Lendo…' : 'Analisar nota'}</button>}
         <Erro texto={ia.erro} />
       </div>

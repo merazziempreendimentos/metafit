@@ -148,6 +148,7 @@ export function Hoje({ perfil, irParaPerfil }: { perfil: Perfil; irParaPerfil: (
         {foto ? <img className="foto-prato" src={foto} alt="prato" /> : null}
         <div className="opcoes">
           <BotaoFoto rotulo={foto ? 'Trocar foto' : 'Tirar / escolher foto do prato'} aoEscolher={(u) => { setFoto(u); setResultado(undefined) }} />
+          {foto && <button className="sec" onClick={() => { setFoto(undefined); setResultado(undefined) }}>🗑️ Remover foto</button>}
         </div>
         <textarea placeholder="Opcional: descreva (ex.: churrascaria, 2 pratos, 1 lata de refri)" value={obs} onChange={(ev) => setObs(ev.target.value)} />
         {!resultado && <button disabled={(!foto && !obs) || ia.carregando} onClick={analisar}>{ia.carregando ? 'Analisando…' : 'Calcular calorias'}</button>}
@@ -171,7 +172,7 @@ export function Hoje({ perfil, irParaPerfil }: { perfil: Perfil; irParaPerfil: (
         <p className="nota">Diga onde vai comer (e, se puder, fotografe o cardápio). A IA indica o que pedir para não sair do plano.</p>
         <input placeholder="Ex.: churrascaria, Outback, japonês, iFood de hambúrguer" value={lugar} onChange={(ev) => setLugar(ev.target.value)} />
         {fotoMenu && <img className="foto-prato" src={fotoMenu} alt="cardápio" />}
-        <div className="opcoes"><BotaoFoto max={1400} rotulo={fotoMenu ? 'Trocar foto do cardápio' : '📷 Foto do cardápio (opcional)'} aoEscolher={setFotoMenu} /></div>
+        <div className="opcoes"><BotaoFoto max={1400} rotulo={fotoMenu ? 'Trocar foto do cardápio' : '📷 Foto do cardápio (opcional)'} aoEscolher={setFotoMenu} />{fotoMenu && <button className="sec" onClick={() => setFotoMenu(undefined)}>🗑️ Remover foto</button>}</div>
         <button disabled={!lugar || iaFora.carregando} onClick={comerFora}>{iaFora.carregando ? 'Pensando…' : 'O que eu peço?'}</button>
         <Erro texto={iaFora.erro} />
         {fora && (
@@ -207,7 +208,7 @@ export function Hoje({ perfil, irParaPerfil }: { perfil: Perfil; irParaPerfil: (
           <h3>🍽️ Refeições de hoje</h3>
           {refeicoes.map((r) => (
             <div key={r.id} className="item-refeicao">
-              {r.foto && <img src={r.foto} alt="" />}
+              {r.foto && <img src={r.foto} alt="" title="Toque para apagar a foto" onClick={() => { if (confirm('Apagar a foto desta refeição? A refeição continua registrada.')) acoes.atualizarDados(perfil.id, (x) => ({ ...x, refeicoes: x.refeicoes.map((y) => (y.id === r.id ? { ...y, foto: undefined } : y)) })) }} />}
               <div>
                 <b>{r.tipo}</b> · {r.hora} · {r.kcal} kcal {r.dentroDoPlano ? '' : <span className="selo alerta">fora do plano</span>}
                 <p className="nota">{r.descricao}</p>

@@ -143,9 +143,12 @@ export function Onboarding({ inicial, aoTerminar }: { inicial?: Perfil; aoTermin
           <ul className="cartao">{DICAS_FOTOS.map((d) => <li key={d}>{d}</li>)}</ul>
           <div className="fotos">
             {(['frente', 'lado', 'costas'] as const).map((l) => (
-              <button key={l} className="foto" onClick={() => setCamera(l)}>
+              <div key={l} className="foto-slot">
+                <button className="foto" onClick={() => setCamera(l)}>
                 {foto[l] ? <img src={foto[l]} alt={l} /> : <span>📷 {l}</span>}
               </button>
+                {foto[l] && <button className="foto-x" aria-label={`Remover foto ${l}`} onClick={() => setFoto((x) => ({ ...x, [l]: undefined }))}>✕</button>}
+              </div>
             ))}
           </div>
           <p className="nota">Toque em cada pose para abrir a câmera com temporizador. Depois, em Perfil, a IA estima seu percentual de gordura pelas fotos.</p>

@@ -74,7 +74,7 @@ export function Treinos({ perfil }: { perfil: Perfil }) {
         </div>
         <p className="nota">Estimativa: ~{estimado} kcal. Se usa Apple Watch, coloque as kcal ativas que ele mostrou.</p>
         {foto && <img className="foto-prato" src={foto} alt="treino" />}
-        <div className="opcoes"><BotaoFoto rotulo={foto ? 'Trocar foto' : '📷 Foto do treino'} aoEscolher={setFoto} /></div>
+        <div className="opcoes"><BotaoFoto rotulo={foto ? 'Trocar foto' : '📷 Foto do treino'} aoEscolher={setFoto} />{foto && <button className="sec" onClick={() => setFoto(undefined)}>🗑️ Remover foto</button>}</div>
         <input placeholder="Observação (opcional)" value={obs} onChange={(ev) => setObs(ev.target.value)} />
         <button disabled={!minutos} onClick={salvar}>Salvar treino</button>
       </div>
@@ -113,7 +113,7 @@ export function Treinos({ perfil }: { perfil: Perfil }) {
           <h3>Histórico</h3>
           {[...d.treinos].reverse().slice(0, 20).map((t) => (
             <div key={t.id} className="item-refeicao">
-              {t.foto && <img src={t.foto} alt="" />}
+              {t.foto && <img src={t.foto} alt="" title="Toque para apagar a foto" onClick={() => { if (confirm('Apagar a foto deste treino?')) acoes.atualizarDados(perfil.id, (x) => ({ ...x, treinos: x.treinos.map((y) => (y.id === t.id ? { ...y, foto: undefined } : y)) })) }} />}
               <div><b>{t.modalidade}</b> · {new Date(t.data + 'T12:00').toLocaleDateString('pt-BR')}<p className="nota">{t.minutos} min · {t.kcal} kcal · {t.intensidade}{t.obs ? ` · ${t.obs}` : ''}</p></div>
               <button className="sec pequeno" onClick={() => acoes.atualizarDados(perfil.id, (x) => ({ ...x, treinos: x.treinos.filter((y) => y.id !== t.id) }))}>✕</button>
             </div>

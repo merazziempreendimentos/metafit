@@ -105,3 +105,8 @@ code { background: #1a1a1a; padding: 1px 5px; border-radius: 6px; font-size: 12p
 .barra-score { margin-top: 10px; font-size: 13px; } .barra-score .barra { height: 8px; margin-top: 4px; }
 .grafico { width: 100%; height: auto; }
 .abas button { font-size: 10px; } .abas button span { font-size: 18px; }
+
+/* Fotos de evolução: botão de remover sobre cada pose */
+.foto-slot { position: relative; }
+.foto-slot > button.foto { width: 100%; }
+.foto-x { position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; min-height: 0; padding: 0; border-radius: 50%; background: rgba(38, 38, 38, 0.85); color: #fff; border: 1px solid var(--borda); font-size: 14px; line-height: 1; display: grid; place-items: center; }
