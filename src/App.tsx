@@ -1,11 +1,25 @@
 import { useState } from 'react'
 import { acoes, useEstado } from './lib/store'
 import { Onboarding } from './screens/Onboarding'
-import { Painel } from './screens/Painel'
+import { Hoje } from './screens/Hoje'
+import { Cardapio } from './screens/Cardapio'
+import { Mercado } from './screens/Mercado'
+import { Treinos } from './screens/Treinos'
+import { Perfil } from './screens/Perfil'
+
+const ABAS = [
+  { id: 'hoje', nome: 'Hoje', icone: '🏠' },
+  { id: 'cardapio', nome: 'Cardápio', icone: '🥗' },
+  { id: 'mercado', nome: 'Mercado', icone: '🛒' },
+  { id: 'treinos', nome: 'Treinos', icone: '🏋️' },
+  { id: 'perfil', nome: 'Perfil', icone: '👤' },
+] as const
+type Aba = (typeof ABAS)[number]['id']
 
 export default function App() {
   const e = useEstado()
   const [editando, setEditando] = useState<'novo' | 'atual' | null>(null)
+  const [aba, setAba] = useState<Aba>('hoje')
   const ativo = e.perfis.find((p) => p.id === e.ativoId)
 
   if (editando || !ativo) {
@@ -25,7 +39,18 @@ export default function App() {
         ))}
         <button className="sec" onClick={() => setEditando('novo')}>+ Pessoa</button>
       </nav>
-      <Painel perfil={ativo} aoEditar={() => setEditando('atual')} />
+      {aba === 'hoje' && <Hoje key={ativo.id} perfil={ativo} />}
+      {aba === 'cardapio' && <Cardapio key={ativo.id} perfil={ativo} />}
+      {aba === 'mercado' && <Mercado key={ativo.id} perfil={ativo} />}
+      {aba === 'treinos' && <Treinos key={ativo.id} perfil={ativo} />}
+      {aba === 'perfil' && <Perfil key={ativo.id} perfil={ativo} aoEditar={() => setEditando('atual')} />}
+      <nav className="abas">
+        {ABAS.map((a) => (
+          <button key={a.id} className={aba === a.id ? 'sel' : ''} onClick={() => { setAba(a.id); window.scrollTo(0, 0) }}>
+            <span>{a.icone}</span>{a.nome}
+          </button>
+        ))}
+      </nav>
     </>
   )
 }

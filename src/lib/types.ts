@@ -69,8 +69,89 @@ export type RegistroDia = {
   pesoKg?: number
 }
 
+export type Confianca = 'baixa' | 'media' | 'alta'
+
+export type Refeicao = {
+  id: string
+  data: string
+  hora: string
+  tipo: string
+  foto?: string
+  descricao: string
+  itens: { nome: string; porcao: string; kcal: number }[]
+  kcal: number
+  proteina: number
+  carbo: number
+  gordura: number
+  confianca?: Confianca
+  avaliacao?: string
+  restoDoDia?: string
+  dentroDoPlano: boolean
+}
+
+export type TreinoFeito = {
+  id: string
+  data: string
+  modalidade: string
+  minutos: number
+  intensidade: 'leve' | 'moderada' | 'intensa'
+  kcal: number
+  foto?: string
+  obs?: string
+}
+
+export type ItemRefeicao = { nome: string; quantidade: string; kcal: number }
+export type RefeicaoPlano = { tipo: string; horario: string; itens: ItemRefeicao[]; kcal: number; livre: boolean }
+export type DiaPlano = { dia: string; refeicoes: RefeicaoPlano[]; kcal: number; proteina: number; carbo: number; gordura: number }
+export type ItemMercado = { categoria: string; item: string; quantidade: string; comprado?: boolean }
+
+export type Cardapio = {
+  geradoEm: string
+  resumo: string
+  dias: DiaPlano[]
+  listaMercado: ItemMercado[]
+  dicas: string[]
+}
+
+export type Compra = {
+  id: string
+  data: string
+  loja?: string
+  total?: number
+  itens: { nome: string; quantidade: string; valor: number }[]
+  faltaram: string[]
+  foraDaLista: string[]
+  besteiras: { item: string; orientacao: string }[]
+  ajustesCardapio: string[]
+  resumo: string
+}
+
+export type AvaliacaoCorpo = {
+  data: string
+  gorduraEstimada: number
+  faixa: string
+  confianca: Confianca
+  pontosFortes: string[]
+  focos: string[]
+  comentario: string
+  dicasFoto?: string
+}
+
+export type Coach = { data: string; titulo: string; mensagem: string; acoes: string[]; nota: number }
+
+export type DadosPessoa = {
+  refeicoes: Refeicao[]
+  treinos: TreinoFeito[]
+  cardapio?: Cardapio
+  compras: Compra[]
+  avaliacoes: AvaliacaoCorpo[]
+  coach?: Coach
+}
+
 export type Estado = {
   perfis: Perfil[]
   ativoId?: string
   registros: Record<string, RegistroDia[]> // por perfil
+  dados?: Record<string, DadosPessoa> // por perfil
+  codigoIA?: string
 }

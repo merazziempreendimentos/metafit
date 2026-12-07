@@ -1,0 +1,80 @@
+import { useState } from 'react'
+import { acoes, dadosDe, hojeISO, useEstado } from '../lib/store'
+import { contextoPerfil, pedirIA } from '../lib/ia'
+import type { Compra, Perfil } from '../lib/types'
+import { BotaoFoto, Carregando, Erro, useIA } from './comum'
+
+export function Mercado({ perfil }: { perfil: Perfil }) {
+  const e = useEstado()
+  const d = dadosDe(e, perfil.id)
+  const lista = d.cardapio?.listaMercado ?? []
+  const [nota, setNota] = useState<string>()
+  const ia = useIA()
+  const categorias = [...new Set(lista.map((i) => i.categoria))]
+  const ultima = d.compras.at(-1)
+
+  function marcar(idx: number) {
+    acoes.atualizarDados(perfil.id, (x) => x.cardapio ? ({
+      ...x,
+      cardapio: { ...x.cardapio, listaMercado: x.cardapio.listaMercado.map((i, j) => (j === idx ? { ...i, comprado: !i.comprado } : i)) },
+    }) : x)
+  }
+
+  async function lerNota() {
+    if (!nota) return
+    const r = await ia.rodar(() =>
+      pedirIA<Omit<Compra, 'id' | 'data'>>('nota', {
+        pessoa: contextoPerfil(perfil),
+        listaMercado: lista.map((i) => `${i.item} (${i.quantidade})`),
+        cardapioDaSemana: d.cardapio?.dias.map((x) => ({ dia: x.dia, refeicoes: x.refeicoes.map((y) => `${y.tipo}: ${y.itens.map((i) => i.nome).join(', ')}`) })),
+      }, { imagens: [nota] }),
+    )
+    if (r) {
+      acoes.atualizarDados(perfil.id, (x) => ({ ...x, compras: [...x.compras, { ...r, id: crypto.randomUUID(), data: hojeISO() }].slice(-12) }))
+      setNota(undefined)
+    }
+  }
+
+  return (
+    <div className="tela">
+      <h1>Mercado</h1>
+      {lista.length === 0 ? <p className="nota">Gere o cardápio da semana e a lista de mercado aparece aqui.</p> : (
+        <>
+          <p className="nota">{lista.filter((i) => i.comprado).length} de {lista.length} itens marcados</p>
+          {categorias.map((cat) => (
+            <div key={cat} className="cartao">
+              <h3>{cat}</h3>
+              {lista.map((i, idx) => i.categoria === cat && (
+                <label key={idx} className={`check item-lista ${i.comprado ? 'riscado' : ''}`}>
+                  <input type="checkbox" checked={!!i.comprado} onChange={() => marcar(idx)} /> {i.item} <span className="nota">{i.quantidade}</span>
+                </label>
+              ))}
+            </div>
+          ))}
+        </>
+      )}
+
+      <div className="cartao">
+        <h3>🧾 Conferir pela nota fiscal</h3>
+        <p className="nota">Depois das compras, fotografe o cupom inteiro, bem iluminado e reto. A IA vê o que faltou, ajusta o cardápio e orienta sobre as besteirinhas.</p>
+        {nota && <img className="foto-prato" src={nota} alt="nota" />}
+        <div className="opcoes"><BotaoFoto max={1600} rotulo={nota ? 'Trocar foto' : 'Fotografar nota fiscal'} aoEscolher={setNota} /></div>
+        {nota && <button disabled={ia.carregando} onClick={lerNota}>{ia.carregando ? 'Lendo…' : 'Analisar nota'}</button>}
+        <Erro texto={ia.erro} />
+      </div>
+      {ia.carregando && <Carregando texto="A IA está lendo a nota fiscal…" />}
+
+      {ultima && (
+        <div className="cartao">
+          <h3>Última compra · {new Date(ultima.data + 'T12:00').toLocaleDateString('pt-BR')}{ultima.loja ? ` · ${ultima.loja}` : ''}</h3>
+          <p>{ultima.resumo}</p>
+          {ultima.total ? <p className="nota">Total: R$ {ultima.total.toFixed(2).replace('.', ',')} · {ultima.itens.length} itens</p> : null}
+          {ultima.faltaram.length > 0 && <><h4>Faltou comprar</h4><ul>{ultima.faltaram.map((x) => <li key={x}>{x}</li>)}</ul></>}
+          {ultima.foraDaLista.length > 0 && <><h4>Fora da lista</h4><ul>{ultima.foraDaLista.map((x) => <li key={x}>{x}</li>)}</ul></>}
+          {ultima.besteiras.length > 0 && <><h4>🍫 Besteirinhas: quando e quanto</h4><ul>{ultima.besteiras.map((b) => <li key={b.item}><b>{b.item}:</b> {b.orientacao}</li>)}</ul></>}
+          {ultima.ajustesCardapio.length > 0 && <><h4>🔁 Ajustes no cardápio</h4><ul>{ultima.ajustesCardapio.map((x) => <li key={x}>{x}</li>)}</ul></>}
+        </div>
+      )}
+    </div>
+  )
+}

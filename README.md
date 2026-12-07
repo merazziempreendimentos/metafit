@@ -13,7 +13,12 @@ Abra o endereço publicado no Safari → Compartilhar → "Adicionar à Tela de 
 
 ## Fases
 1. Perfil: cadastro, medidas com instruções, fotos, metas, questionários, cálculos (TMB, gasto, macros, água, gordura pela fita). **(base pronta, dados locais)**
-2. Nutrição: cardápio semanal com refeição livre, diário, foto do prato (Gemini API).
-3. Mercado: lista de compras, leitura da NFC-e (QR Code + foto), ajuste do cardápio.
-4. Treinos e acompanhamento: registros, Apple Watch via Atalho do iPhone, lembretes, relatório mensal com score.
+2. IA (Gemini, via função no Netlify): foto do prato, cardápio semanal com refeição livre, lista de mercado, leitura da nota fiscal, estimativa de gordura por foto, coach diário e pendências. **(feito)**
+3. Lembretes por notificação (push) e relatório mensal com score.
+4. Apple Watch via Atalho do iPhone.
 5. Supabase (login, sincronizar casal, fotos) e convites a amigos.
+
+## Configuração da IA (Netlify → Project configuration → Environment variables)
+- `GEMINI_API_KEY`: chave criada em aistudio.google.com (marcar como secreta). Nunca colocar no código: o repositório é público.
+- `METAFIT_CODIGO`: código de acesso digitado no app (Perfil → Configurar IA).
+- `GEMINI_MODEL` (opcional): modelo da Gemini; padrão `gemini-flash-latest`.
