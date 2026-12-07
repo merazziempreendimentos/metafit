@@ -89,15 +89,25 @@ export default async (req: Request, _context: Context) => {
     ...partesImagem(corpo.imagens),
   ]
 
-  const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-goog-api-key': chave },
-    body: JSON.stringify({
-      system_instruction: { parts: [{ text: SISTEMA }] },
-      contents: [{ role: 'user', parts: partes }],
-      generationConfig: { responseMimeType: 'application/json', temperature: acao === 'cardapio' ? 0.7 : 0.3 },
-    }),
+  const corpoGemini = JSON.stringify({
+    system_instruction: { parts: [{ text: SISTEMA }] },
+    contents: [{ role: 'user', parts: partes }],
+    generationConfig: { responseMimeType: 'application/json', temperature: acao === 'cardapio' ? 0.7 : 0.3 },
   })
+  const chamar = (m: string) =>
+    fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': chave },
+      body: corpoGemini,
+    })
+
+  let resp = await chamar(modelo)
+  // Se o modelo escolhido não existir mais ou estiver sem cota, tenta os reservas.
+  for (const reserva of ['gemini-2.5-flash', 'gemini-2.5-flash-lite']) {
+    if (resp.ok || ![404, 429].includes(resp.status) || reserva === modelo) continue
+    console.warn(`Modelo ${modelo} respondeu ${resp.status}; tentando ${reserva}`)
+    resp = await chamar(reserva)
+  }
 
   if (!resp.ok) {
     const detalhe = await resp.text()
