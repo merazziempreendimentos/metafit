@@ -7,9 +7,11 @@ import { Mercado } from './screens/Mercado'
 import { Treinos } from './screens/Treinos'
 import { Perfil } from './screens/Perfil'
 import { Relatorio } from './screens/Relatorio'
+import { Chat } from './screens/Chat'
 
 const ABAS = [
   { id: 'hoje', nome: 'Hoje', icone: '🏠' },
+  { id: 'chat', nome: 'Coach', icone: '💬' },
   { id: 'cardapio', nome: 'Cardápio', icone: '🥗' },
   { id: 'mercado', nome: 'Mercado', icone: '🛒' },
   { id: 'treinos', nome: 'Treinos', icone: '🏋️' },
@@ -42,7 +44,8 @@ export default function App() {
         ))}
         <button className="sec" onClick={() => setEditando('novo')}>+ Pessoa</button>
       </nav>
-      {aba === 'hoje' && <Hoje key={ativo.id} perfil={ativo} irParaPerfil={() => { setAba('perfil'); setTimeout(() => document.getElementById('medidas')?.scrollIntoView(), 50) }} />}
+      {aba === 'hoje' && <Hoje key={ativo.id} perfil={ativo} irParaPerfil={() => { setAba('perfil'); setTimeout(() => document.getElementById('medidas')?.scrollIntoView(), 50) }} irParaChat={() => { setAba('chat'); window.scrollTo(0, 0) }} />}
+      {aba === 'chat' && <Chat key={ativo.id} perfil={ativo} />}
       {aba === 'cardapio' && <Cardapio key={ativo.id} perfil={ativo} />}
       {aba === 'mercado' && <Mercado key={ativo.id} perfil={ativo} />}
       {aba === 'treinos' && <Treinos key={ativo.id} perfil={ativo} />}

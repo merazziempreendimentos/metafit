@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { acoes, dadosDe, hojeISO, useEstado } from '../lib/store'
 import { contextoPerfil, pedirIA } from '../lib/ia'
+import { metaBase } from '../lib/calc'
 import { nomesUnicos } from '../lib/cardapio'
 import type { CardapioCasa, Perfil, Receitas, RefeicaoCasa } from '../lib/types'
 import { Carregando, Erro, useIA } from './comum'
@@ -23,6 +24,31 @@ export function Cardapio({ perfil }: { perfil: Perfil }) {
   const ia = useIA()
   const iaTroca = useIA()
   const iaRec = useIA()
+  const iaAjuste = useIA()
+  const [ajuste, setAjuste] = useState('')
+
+  async function ajustar(textoPedido: string) {
+    if (!c || !textoPedido.trim()) return
+    const pessoas = prontos.filter((p) => c.pessoas.some((x) => x.id === p.id))
+    const r = await iaAjuste.rodar(() => pedirIA<Omit<CardapioCasa, 'geradoEm' | 'atualizadoEm' | 'pessoas' | 'refeicoesJuntos' | 'receitas'> & { resumoAjuste?: string; novaMetaKcal?: Record<string, number> }>('ajustarCardapio', {
+      pessoas: pessoas.map((p) => ({ ...contextoPerfil(p), nome: nomes[p.id] })),
+      refeicoesJuntos: c.refeicoesJuntos,
+      cardapioAtual: { resumo: c.resumo, dias: c.dias },
+    }, { texto: textoPedido, longo: true }))
+    if (!r || !Array.isArray(r.dias) || !r.dias.length) return
+    const { resumoAjuste, novaMetaKcal, ...novo } = r
+    acoes.salvarCardapioCasa({ ...c, ...novo, listaMercado: novo.listaMercado?.length ? novo.listaMercado : c.listaMercado, dicas: novo.dicas ?? c.dicas, receitas: undefined })
+    const metasMudadas: string[] = []
+    for (const p of pessoas) {
+      const alvo = novaMetaKcal?.[nomes[p.id]]
+      if (typeof alvo === 'number' && alvo > 0) {
+        acoes.ajustarMeta(p.id, Math.round(alvo - metaBase(p).kcal))
+        metasMudadas.push(`${nomes[p.id]}: ${Math.round(alvo)} kcal/dia`)
+      }
+    }
+    setAjuste('')
+    setAviso(`✅ Cardápio ajustado. ${resumoAjuste ?? ''}${metasMudadas.length ? ` Nova meta: ${metasMudadas.join(', ')}.` : ''}`)
+  }
 
   function contextoDe(nomesNaRefeicao: string[]) {
     return prontos.filter((p) => nomesNaRefeicao.includes(nomes[p.id])).map((p) => ({ ...contextoPerfil(p), nome: nomes[p.id] }))
@@ -74,6 +100,7 @@ export function Cardapio({ perfil }: { perfil: Perfil }) {
   }
 
   const atual = c?.dias[dia]
+  const ajusteHoje = dadosDe(e, perfil.id).ajusteDia?.data === hojeISO() ? dadosDe(e, perfil.id).ajusteDia : undefined
   const outros = c?.pessoas.filter((x) => x.nome !== eu).map((x) => x.nome) ?? []
 
   return (
@@ -81,6 +108,20 @@ export function Cardapio({ perfil }: { perfil: Perfil }) {
       <h1>Cardápio da casa</h1>
       {!c && <p className="nota">A IA monta um cardápio da semana para vocês dois: nas refeições que fazem juntos, o prato é o mesmo e muda só a quantidade de cada um. A lista de mercado já soma tudo.</p>}
       {c && <p className="nota">Para {c.pessoas.map((x) => x.nome).join(' e ')} · gerado em {new Date(c.geradoEm + 'T12:00').toLocaleDateString('pt-BR')}. {c.resumo}</p>}
+      {c && (
+        <div className="cartao">
+          <h3>✏️ Ajustar o cardápio com a IA</h3>
+          <p className="nota">Escreva o que quer mudar. A IA reescreve a semana, recalcula a lista de mercado e, se for o caso, a sua meta diária.</p>
+          <div className="opcoes">
+            {['Achei muita comida: reduza as quantidades em todos os dias', 'Mais proteína e menos carboidrato à noite', 'Marmitas mais fáceis de preparar'].map((x) => (
+              <button key={x} className="pequeno" onClick={() => setAjuste(x)}>{x}</button>
+            ))}
+          </div>
+          <textarea placeholder="Ex.: estou ficando estufado, reduza uns 15% da comida todos os dias; troque o café da manhã por algo sem pão" value={ajuste} onChange={(ev) => setAjuste(ev.target.value)} />
+          <button disabled={iaAjuste.carregando || !ajuste.trim()} onClick={() => ajustar(ajuste)}>{iaAjuste.carregando ? 'Ajustando…' : 'Ajustar cardápio'}</button>
+          <Erro texto={iaAjuste.erro} />
+        </div>
+      )}
       {c && !eu && <p className="aviso">⚠️ {perfil.nome.split(' ')[0]} não está neste cardápio. Gere de novo incluindo essa pessoa.</p>}
 
       {c && atual && (
@@ -93,6 +134,16 @@ export function Cardapio({ perfil }: { perfil: Perfil }) {
             {outros.length > 0 && <label className="check pequeno-check"><input type="checkbox" checked={verTodos} onChange={(ev) => setVerTodos(ev.target.checked)} /> Ver de todos</label>}
           </div>
           {aviso && <p className="dica-box">{aviso}</p>}
+          {ajusteHoje && dia === hojeIdx() && (
+            <div className="cartao destaque">
+              <h3>🔁 Resto de hoje ajustado pelo coach</h3>
+              <p className="nota">{ajusteHoje.motivo}</p>
+              {ajusteHoje.refeicoes.map((r) => (
+                <div key={r.tipo + r.horario} className="porcao"><h4>{r.tipo} · {r.horario} · {r.kcal} kcal</h4><ul>{r.itens.map((i) => <li key={i.nome}>{i.nome}: <b>{i.quantidade}</b></li>)}</ul></div>
+              ))}
+              <p className="nota">As refeições abaixo são o plano original da semana.</p>
+            </div>
+          )}
           {atual.refeicoes.map((r, idx) => {
             const quem = verTodos || !eu ? Object.keys(r.porPessoa) : Object.keys(r.porPessoa).filter((n) => n === eu)
             if (!quem.length) return null
@@ -166,6 +217,7 @@ export function Cardapio({ perfil }: { perfil: Perfil }) {
         <button disabled={ia.carregando || !incluidos.length} onClick={gerar}>{ia.carregando ? 'Montando…' : c ? 'Gerar de novo' : 'Gerar cardápio da semana'}</button>
         <Erro texto={ia.erro} />
       </div>
+      {iaAjuste.carregando && <Carregando texto="A IA está ajustando o cardápio da semana (cerca de 1 minuto)…" />}
       {iaRec.carregando && <Carregando texto="A IA está escrevendo as receitas e o plano de marmitas (1 a 2 minutos)…" />}
       {ia.carregando && <Carregando texto="A IA está montando o cardápio da casa e a lista de mercado (pode levar 2 a 3 minutos; mantenha o app aberto)…" />}
     </div>

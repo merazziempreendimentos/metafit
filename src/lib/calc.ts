@@ -88,6 +88,14 @@ export const METS: Record<string, number> = {
 
 /** Meta calórica diária conforme objetivo, com limites de segurança. */
 export function metaCalorica(p: Perfil): { kcal: number; deficitDia: number; aviso?: string } {
+  const base = metaBase(p)
+  if (!p.ajusteKcal) return base
+  const minimo = p.sexo === 'M' ? 1500 : 1200
+  const kcal = Math.max(minimo, base.kcal + p.ajusteKcal)
+  return { ...base, kcal, deficitDia: base.deficitDia + (base.kcal - kcal) }
+}
+
+export function metaBase(p: Perfil): { kcal: number; deficitDia: number; aviso?: string } {
   const gasto = gastoTotal(p)
   const minimo = p.sexo === 'M' ? 1500 : 1200
   const m = p.metas

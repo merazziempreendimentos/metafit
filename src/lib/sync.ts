@@ -27,6 +27,7 @@ function paraEnviar(id: string): PessoaSync | undefined {
       ...d,
       refeicoes: d.refeicoes.slice(-150).map((r) => ({ ...r, foto: undefined })),
       treinos: d.treinos.slice(-200).map((t) => ({ ...t, foto: undefined })),
+      chat: d.chat?.slice(-60).map((m) => ({ ...m, fotos: undefined })),
     },
     registros: (e.registros[id] ?? []).slice(-120),
   }

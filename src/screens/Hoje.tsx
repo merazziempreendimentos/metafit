@@ -45,7 +45,7 @@ export function pendencias(p: Perfil, e: ReturnType<typeof useEstado>) {
   return lista
 }
 
-export function Hoje({ perfil, irParaPerfil }: { perfil: Perfil; irParaPerfil: () => void }) {
+export function Hoje({ perfil, irParaPerfil, irParaChat }: { perfil: Perfil; irParaPerfil: () => void; irParaChat: () => void }) {
   const e = useEstado()
   const d = dadosDe(e, perfil.id)
   const dia = diaDe(e, perfil.id)
@@ -57,6 +57,7 @@ export function Hoje({ perfil, irParaPerfil }: { perfil: Perfil; irParaPerfil: (
   const soma = refeicoes.reduce((s, r) => ({ kcal: s.kcal + r.kcal, p: s.p + r.proteina, c: s.c + r.carbo, g: s.g + r.gordura }), { kcal: 0, p: 0, c: 0, g: 0 })
   const restante = meta.kcal - soma.kcal
   const pend = pendencias(perfil, e)
+  const ajusteHoje = d.ajusteDia?.data === hoje ? d.ajusteDia : undefined
 
   const [foto, setFoto] = useState<string>()
   const [tipo, setTipo] = useState(tipoPelaHora())
@@ -125,7 +126,18 @@ export function Hoje({ perfil, irParaPerfil }: { perfil: Perfil; irParaPerfil: (
         <p className="grande">{restante >= 0 ? restante : `+${-restante}`} <small>{restante >= 0 ? 'kcal restantes' : 'kcal acima'}</small></p>
         <div className="barra"><div style={{ width: `${Math.min(100, (soma.kcal / meta.kcal) * 100)}%`, background: restante < 0 ? '#f87171' : undefined }} /></div>
         <p className="nota">Proteína {Math.round(soma.p)}/{mac.proteina} g · Carbo {Math.round(soma.c)}/{mac.carbo} g · Gordura {Math.round(soma.g)}/{mac.gordura} g</p>
+        <button className="botao-coach" onClick={irParaChat}>💬 Contar ao coach o que comi / treinei</button>
       </div>
+
+      {ajusteHoje && (
+        <div className="cartao">
+          <div className="linha-entre"><h3>🔁 Resto de hoje (ajustado)</h3><button className="sec pequeno" onClick={() => acoes.atualizarDados(perfil.id, (x) => ({ ...x, ajusteDia: undefined }))}>Descartar</button></div>
+          <p className="nota">{ajusteHoje.motivo}</p>
+          {ajusteHoje.refeicoes.map((r) => (
+            <div key={r.tipo + r.horario} className="porcao"><h4>{r.tipo} · {r.horario} · {r.kcal} kcal</h4><ul>{r.itens.map((i) => <li key={i.nome}>{i.nome}: <b>{i.quantidade}</b></li>)}</ul></div>
+          ))}
+        </div>
+      )}
 
       <div className="cartao">
         <div className="linha-entre"><h3>🤖 Seu coach</h3><button className="pequeno" disabled={iaCoach.carregando} onClick={chamarCoach}>{coach ? 'Atualizar' : 'Como estou hoje?'}</button></div>

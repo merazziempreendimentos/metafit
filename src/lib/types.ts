@@ -69,6 +69,8 @@ export type Perfil = {
   alimentacao?: Alimentacao
   treinos?: Treinos
   onboardingCompleto: boolean
+  /** Ajuste fino da meta diária (kcal) pedido à IA, somado à meta calculada. */
+  ajusteKcal?: number
 }
 
 export type RegistroDia = {
@@ -155,6 +157,24 @@ export type DadosPessoa = {
   avaliacoes: AvaliacaoCorpo[]
   coach?: Coach
   relatorios?: Record<string, RelatorioIA> // por mês (AAAA-MM)
+  chat?: MsgChat[]
+  /** O que o coach aprendeu sobre a rotina e as preferências da pessoa. */
+  memoria?: string[]
+  /** Resto do dia replanejado pelo coach (vale só na data indicada). */
+  ajusteDia?: AjusteDia
+}
+
+export type AjusteDia = { data: string; motivo: string; refeicoes: RefeicaoPlano[] }
+
+export type MsgChat = {
+  id: string
+  de: 'eu' | 'coach'
+  texto: string
+  em: number
+  fotos?: string[]
+  /** O que o coach registrou a partir desta mensagem (para poder desfazer). */
+  registros?: { tipo: 'refeicao' | 'treino' | 'agua'; id?: string; ml?: number; rotulo: string; desfeito?: boolean }[]
+  erro?: boolean
 }
 
 export type RelatorioIA = { titulo: string; resumo: string; destaques: string[]; melhorar: string[]; metasProximoMes: string[]; mensagemCasal: string }

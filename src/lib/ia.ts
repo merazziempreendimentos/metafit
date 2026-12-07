@@ -2,7 +2,7 @@ import { agendaTreinos, gastoTotal, gorduraMarinha, idade, imc, macros, metaAgua
 import { estadoAtual } from './store'
 import type { Perfil } from './types'
 
-export type AcaoIA = 'prato' | 'cardapio' | 'cardapioCasa' | 'nota' | 'corpo' | 'coach' | 'trocarRefeicao' | 'receitas' | 'restaurante' | 'relatorio'
+export type AcaoIA = 'prato' | 'cardapio' | 'cardapioCasa' | 'nota' | 'corpo' | 'coach' | 'trocarRefeicao' | 'receitas' | 'restaurante' | 'relatorio' | 'chat' | 'ajustarCardapio'
 
 export class ErroIA extends Error {}
 
@@ -46,10 +46,10 @@ export async function pedirIA<T>(acao: AcaoIA, contexto: unknown, opcoes: { imag
     throw new ErroIA('Sem conexão com a internet.')
   }
   // A IA demorou mais de 30 s: tenta de novo pela fila, se o pedido couber (limite ~250 KB).
-  if (resp.status === 502 || resp.status === 504) {
+  const json = await resp.json().catch(() => ({}))
+  if (resp.status === 504 || (resp.status === 502 && !json.erro)) {
     throw new ErroIA('A IA demorou demais para responder. Tente de novo, de preferência com uma foto só.')
   }
-  const json = await resp.json().catch(() => ({}))
   if (!resp.ok || json.erro) {
     if (resp.status === 429) throw new ErroIA('Muitos pedidos seguidos. Espere um minuto e tente de novo.')
     throw new ErroIA(json.erro ?? `Erro ${resp.status}`)
@@ -71,7 +71,7 @@ async function pedirIALongo<T>(codigo: string, acao: AcaoIA, contexto: unknown, 
     throw e instanceof ErroIA ? e : new ErroIA('Sem conexão com a internet.')
   }
   const limite = Date.now() + 8 * 60 * 1000
-  await espera(3000)
+  await espera(1500)
   while (Date.now() < limite) {
     try {
       const r = await fetch(`/api/ia-status?id=${id}`, { headers: cab, cache: 'no-store' })
@@ -81,7 +81,7 @@ async function pedirIALongo<T>(codigo: string, acao: AcaoIA, contexto: unknown, 
     } catch (e) {
       if (e instanceof ErroIA) throw e
     }
-    await espera(2500)
+    await espera(1200)
   }
   throw new ErroIA('A IA demorou demais para responder. Tente de novo em alguns minutos.')
 }

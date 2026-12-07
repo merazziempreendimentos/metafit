@@ -56,6 +56,11 @@ export const acoes = {
     const perfis = existe ? estado.perfis.map((x) => (x.id === p.id ? p : x)) : [...estado.perfis, p]
     salvar(tocar({ ...estado, perfis, ativoId: p.id }, p.id))
   },
+  /** Muda só o ajuste da meta diária de uma pessoa (sem trocar a pessoa ativa). */
+  ajustarMeta(id: string, ajusteKcal: number) {
+    const perfis = estado.perfis.map((x) => (x.id === id ? { ...x, ajusteKcal: ajusteKcal || undefined } : x))
+    salvar(tocar({ ...estado, perfis }, id))
+  },
   ativar(id: string | undefined) {
     salvar({ ...estado, ativoId: id })
   },
@@ -94,6 +99,7 @@ export const acoes = {
         ...r.dados,
         refeicoes: r.dados.refeicoes.map((x) => ({ ...x, foto: x.foto ?? fotoRef.get(x.id) })),
         treinos: r.dados.treinos.map((x) => ({ ...x, foto: x.foto ?? fotoTr.get(x.id) })),
+        chat: r.dados.chat?.map((m) => ({ ...m, fotos: m.fotos ?? dLocal?.chat?.find((y) => y.id === m.id)?.fotos })),
       }
       e = {
         ...e,

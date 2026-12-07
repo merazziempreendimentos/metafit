@@ -3,7 +3,10 @@
  * (variável GEMINI_API_KEY no Netlify) e nunca vai para o celular nem para o repositório.
  */
 
-export type Acao = 'prato' | 'cardapio' | 'cardapioCasa' | 'nota' | 'corpo' | 'coach' | 'trocarRefeicao' | 'receitas' | 'restaurante' | 'relatorio'
+export type Acao = 'prato' | 'cardapio' | 'cardapioCasa' | 'nota' | 'corpo' | 'coach' | 'trocarRefeicao' | 'receitas' | 'restaurante' | 'relatorio' | 'chat' | 'ajustarCardapio'
+
+/** Pedidos que geram respostas grandes (podem demorar mais). */
+const LONGOS: Acao[] = ['cardapio', 'cardapioCasa', 'receitas', 'ajustarCardapio']
 
 export const SISTEMA = `Você é o assistente do app MetaFit: nutricionista esportivo e personal trainer brasileiro, experiente, prático e acolhedor, mas que cobra com firmeza quando precisa.
 Regras:
@@ -15,6 +18,7 @@ Regras:
 
 export const INSTRUCOES: Record<Acao, string> = {
   prato: `Analise a foto da refeição (e a descrição, se houver). Estime porções e nutrientes.
+Se a foto mostrar rótulo ou tabela nutricional, use os números dela (por porção) e a quantidade descrita.
 Considere o que a pessoa já comeu hoje e a meta diária para orientar o resto do dia.
 Responda no formato:
 {"descricao": string, "itens": [{"nome": string, "porcao": string, "kcal": number}], "kcal": number, "proteina": number, "carbo": number, "gordura": number, "confianca": "baixa"|"media"|"alta", "avaliacao": string (1-2 frases sobre a refeição), "restoDoDia": string (o que fazer no resto do dia para equilibrar: próximas refeições, água, treino), "dentroDoPlano": boolean}`,
@@ -78,6 +82,29 @@ Responda no formato:
 reconheça o que ela fez bem, cobre o que está faltando (fotos das refeições, treino, água, peso, medidas, fotos de evolução) e diga as 3 próximas ações do dia.
 Responda no formato:
 {"titulo": string, "mensagem": string, "acoes": [string], "nota": number (0 a 10, dedicação de hoje)}`,
+  ajustarCardapio: `A pessoa quer AJUSTAR o cardápio da casa que já existe (enviado em "cardapioAtual"), seguindo o pedido dela em "Observação da pessoa".
+Regras:
+- Altere SÓ o que o pedido pede; mantenha o resto igual (mesmos pratos, tipos, horários, "juntos" e "livre").
+- Se o pedido for reduzir/aumentar a quantidade de comida, ajuste as QUANTIDADES (gramas e medida caseira) e as kcal de cada item, de forma proporcional, em TODOS os dias citados (ou todos, se não disser quais). Recalcule kcal das refeições e os totais diários.
+- Se o pedido mudar a meta diária de alguém (ex.: "muita comida", "estou com fome"), devolva a nova meta em "novaMetaKcal" (por nome). Nunca abaixo de 1500 kcal (homens) ou 1200 kcal (mulheres). Se não mudar a meta, devolva {}.
+- Refaça a lista de mercado somando as novas quantidades.
+- Em "resumoAjuste", explique em 1-2 frases o que mudou.
+- Use exatamente os nomes das pessoas como chaves em "porPessoa", "totais" e "novaMetaKcal".
+Responda no formato:
+{"resumoAjuste": string, "novaMetaKcal": {"<nome>": number}, "resumo": string, "dias": [{"dia": string, "refeicoes": [{"tipo": string, "horario": string, "juntos": boolean, "livre": boolean, "porPessoa": {"<nome>": {"itens": [{"nome": string, "quantidade": string, "kcal": number}], "kcal": number}}}], "totais": {"<nome>": {"kcal": number, "proteina": number, "carbo": number, "gordura": number}}}], "listaMercado": [{"categoria": string, "item": string, "quantidade": string, "detalhe": string}], "dicas": [string]}`,
+
+  chat: `Você é o coach pessoal da pessoa, conversando em tempo real pelo chat do app (como no WhatsApp). Ela vai te contar o que comeu, o que tem na geladeira, o que está com vontade de comer, o que aconteceu no dia, e mandar fotos de comida, rótulos e treinos (print do relógio, foto da academia).
+Seu trabalho:
+1) Responder curto, direto e prático (no máximo ~6 linhas), em tom de conversa. Sem enrolação.
+2) Quando ela disser ou mostrar que COMEU algo, registre em "registrarRefeicoes" com estimativa de porções, kcal e macros (use a tabela nutricional se houver rótulo na foto). Uma entrada por refeição. Não registre de novo o que já está em "hoje.refeicoes".
+3) Quando ela disser ou mostrar que TREINOU, registre em "registrarTreinos" (modalidade, minutos, intensidade, kcal; use o número do relógio se aparecer).
+4) Se ela disser que bebeu água, some em "aguaMl".
+5) Sempre que algo fugir do plano (ex.: comeu cuca no trabalho, vai a um aniversário, pulou refeição, treino extra), REPLANEJE o resto do dia em "ajusteDoDia": as refeições que ainda faltam hoje (a partir de agora), com itens e quantidades, para fechar o dia o mais perto possível da meta (kcal e proteína). Também use "ajusteDoDia" quando ela pedir ideias com o que tem na geladeira ou com o que está com vontade. Se não precisar mudar o plano, devolva null.
+6) Guarde em "memoria" fatos NOVOS e duráveis sobre a rotina, gostos e demandas dela (ex.: "Treina jiu-jitsu terça e quinta às 19h", "Não gosta de peixe", "Almoça no trabalho às segundas"). Não repita o que já está em "memoria" do contexto. Se ela corrigir algo, coloque o fato antigo em "esquecer".
+7) Avalie se ela está cumprindo dieta e treinos (compare "hoje" com "planoDeHoje" e "meta"), e diga com sinceridade, sem sermão.
+Use os números de "hoje.consumido" + o que você registrar agora para dizer quanto ainda falta.
+Responda no formato:
+{"resposta": string, "registrarRefeicoes": [{"tipo": string, "descricao": string, "itens": [{"nome": string, "porcao": string, "kcal": number}], "kcal": number, "proteina": number, "carbo": number, "gordura": number, "confianca": "baixa"|"media"|"alta", "dentroDoPlano": boolean}], "registrarTreinos": [{"modalidade": string, "minutos": number, "intensidade": "leve"|"moderada"|"intensa", "kcal": number, "obs": string}], "aguaMl": number, "ajusteDoDia": null | {"motivo": string, "refeicoes": [{"tipo": string, "horario": string, "itens": [{"nome": string, "quantidade": string, "kcal": number}], "kcal": number}]}, "memoria": [string], "esquecer": [string]}`,
 }
 
 function partesImagem(imagens: unknown): { inline_data: { mime_type: string; data: string } }[] {
@@ -98,7 +125,7 @@ export type Resposta = { status: number; corpo: { resultado?: unknown; erro?: st
 
 /** Confere se o servidor está configurado e se o app mandou o código certo. */
 export function autorizar(req: Request): Resposta | undefined {
-  const chave = Netlify.env.get('GEMINI_API_KEY')
+  const chave = Netlify.env.get('GEMINI_API_KEY') ?? process.env.GEMINI_API_KEY
   const codigo = Netlify.env.get('METAFIT_CODIGO')
   if (!chave || !codigo) return { status: 503, corpo: { erro: 'A IA ainda não foi configurada no servidor (chave da Gemini ou código de acesso).' } }
   if (req.headers.get('x-metafit-codigo') !== codigo) return { status: 401, corpo: { erro: 'Código de acesso inválido. Confira em Perfil → Configurar IA.' } }
@@ -106,50 +133,82 @@ export function autorizar(req: Request): Resposta | undefined {
 
 const MODELOS_RESERVA = ['gemini-3.5-flash', 'gemini-flash-latest', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']
 
+const env = (k: string) => Netlify.env.get(k) ?? process.env[k]
+
+/** Endereço da Gemini: direto no Google ou, se a chave própria for removida, pelo AI Gateway do Netlify. */
+const baseGemini = () => (env('GOOGLE_GEMINI_BASE_URL') || 'https://generativelanguage.googleapis.com').replace(/\/$/, '')
+
 export async function executarIA(pedido: Pedido): Promise<Resposta> {
-  const chave = Netlify.env.get('GEMINI_API_KEY')!
+  const chave = env('GEMINI_API_KEY')!
   const acao = pedido.acao
   if (!acao || !(acao in INSTRUCOES)) return { status: 400, corpo: { erro: 'Ação desconhecida.' } }
+  const longo = LONGOS.includes(acao)
 
-  const principal = Netlify.env.get('GEMINI_MODEL') || MODELOS_RESERVA[0]
+  const principal = env('GEMINI_MODEL') || MODELOS_RESERVA[0]
+  const modelos = [principal, ...MODELOS_RESERVA.filter((m) => m !== principal)]
   const partes = [
     { text: `${INSTRUCOES[acao]}\n\nDados da pessoa e contexto (JSON):\n${JSON.stringify(pedido.contexto ?? {})}` },
-    ...(pedido.texto ? [{ text: `Observação da pessoa: ${String(pedido.texto).slice(0, 1000)}` }] : []),
+    ...(pedido.texto ? [{ text: `${acao === 'chat' ? 'Mensagem da pessoa agora' : 'Observação da pessoa'}: ${String(pedido.texto).slice(0, 2000)}` }] : []),
     ...partesImagem(pedido.imagens),
   ]
-  const corpoGemini = JSON.stringify({
+  const corpo = (pensar: boolean) => JSON.stringify({
     system_instruction: { parts: [{ text: SISTEMA }] },
     contents: [{ role: 'user', parts: partes }],
-    generationConfig: { responseMimeType: 'application/json', temperature: ['cardapio', 'cardapioCasa', 'receitas', 'trocarRefeicao'].includes(acao) ? 0.7 : 0.3 },
+    generationConfig: {
+      responseMimeType: 'application/json',
+      temperature: ['cardapio', 'cardapioCasa', 'receitas', 'trocarRefeicao'].includes(acao) ? 0.7 : 0.3,
+      // Pensamento curto: as respostas saem bem mais rápido.
+      ...(pensar ? { thinkingConfig: { thinkingLevel: 'low' } } : {}),
+    },
   })
-  const chamar = (m: string) =>
-    fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-goog-api-key': chave },
-      body: corpoGemini,
-    })
-
-  // Se o modelo estiver sobrecarregado, sem cota ou fora do ar, tenta os reservas.
-  let resp = await chamar(principal)
-  for (const reserva of MODELOS_RESERVA) {
-    if (resp.ok || ![404, 429, 500, 503].includes(resp.status) || reserva === principal) continue
-    console.warn(`Falhou (${resp.status}): ${(await resp.text()).slice(0, 200)}; tentando ${reserva}`)
-    resp = await chamar(reserva)
+  // Cada tentativa tem prazo: se um modelo travar, passa para o próximo em vez de esperar minutos.
+  const prazoMs = longo ? 150_000 : 40_000
+  const chamar = async (m: string, pensar = true): Promise<Response> => {
+    try {
+      const r = await fetch(`${baseGemini()}/v1beta/models/${m}:generateContent`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': chave },
+        body: corpo(pensar),
+        signal: AbortSignal.timeout(prazoMs),
+      })
+      // Modelo que não aceita o ajuste de pensamento: tenta sem ele.
+      if (r.status === 400 && pensar) {
+        const t = await r.text()
+        if (/thinking/i.test(t)) return chamar(m, false)
+        return new Response(t, { status: 400 })
+      }
+      return r
+    } catch (e) {
+      console.warn(`Sem resposta de ${m} em ${prazoMs / 1000}s`, String(e).slice(0, 120))
+      return new Response('timeout', { status: 504 })
+    }
   }
 
-  if (!resp.ok) {
-    const detalhe = await resp.text()
-    console.error('Gemini', resp.status, detalhe.slice(0, 500))
-    const msg = resp.status === 429
-      ? 'Limite gratuito da Gemini atingido por agora. Tente de novo em alguns minutos.'
-      : resp.status === 503
+  let resp: Response | undefined
+  let cota = false
+  const inicio = Date.now()
+  for (const m of modelos) {
+    if (resp && Date.now() - inicio > (longo ? 600_000 : 110_000)) break
+    resp = await chamar(m)
+    if (resp.ok || ![404, 429, 500, 503, 504].includes(resp.status)) break
+    const t = await resp.text()
+    if (resp.status === 429) cota = true
+    console.warn(`Falhou ${m} (${resp.status}): ${t.slice(0, 160)}`)
+  }
+
+  if (!resp || !resp.ok) {
+    const detalhe = resp ? await resp.text().catch(() => '') : ''
+    console.error('Gemini', resp?.status, detalhe.slice(0, 500))
+    const msg = cota
+      ? 'A cota gratuita da Gemini acabou por agora (limite do Google). Ative o faturamento da chave no Google AI Studio para a IA responder sempre e mais rápido.'
+      : resp?.status === 504 || resp?.status === 503
         ? 'A Gemini está sobrecarregada neste momento. Tente de novo em alguns instantes.'
-        : `A Gemini respondeu com erro (${resp.status}).`
+        : `A Gemini respondeu com erro (${resp?.status}).`
     return { status: 502, corpo: { erro: msg } }
   }
 
   const dados = await resp.json()
-  const texto: string = dados?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? '').join('') ?? ''
+  const texto: string = dados?.candidates?.[0]?.content?.parts?.filter((p: { thought?: boolean }) => !p.thought).map((p: { text?: string }) => p.text ?? '').join('') ?? ''
   try {
     return { status: 200, corpo: { resultado: JSON.parse(texto.replace(/^```(json)?|```$/g, '').trim()) } }
   } catch {
