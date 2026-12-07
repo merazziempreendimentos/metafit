@@ -188,6 +188,8 @@ export type Estado = {
   versoes?: Record<string, number> // última alteração local de cada pessoa (ms)
   cardapioCasa?: CardapioCasa
   sincronizadoEm?: number
+  /** Última alteração (ms), para comparar com a cópia guardada na nuvem. */
+  salvoEm?: number
 }
 
 export type PorcaoPessoa = { itens: ItemRefeicao[]; kcal: number }

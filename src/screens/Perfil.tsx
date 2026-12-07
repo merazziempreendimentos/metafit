@@ -1,3 +1,4 @@
+import { NO_CLAUDE } from '../lib/claude'
 import { useState } from 'react'
 import { acoes, dadosDe, hojeISO, useEstado } from '../lib/store'
 import { gastoTotal, gorduraMarinha, idade, imc, macros, metaAguaMl, metaCalorica, semanasEstimadas, situacaoMedicao, tmb } from '../lib/calc'
@@ -145,7 +146,7 @@ export function Perfil({ perfil, aoEditar }: { perfil: TPerfil; aoEditar: () => 
       {ia.carregando && <Carregando texto="A IA está analisando suas fotos…" />}
       {camera && <CameraTimer pose={camera} aoFechar={() => setCamera(undefined)} aoCapturar={(u) => { setFotos((f) => ({ ...f, [camera]: u })); setCamera(undefined) }} />}
 
-      <div className="cartao">
+      {!NO_CLAUDE && <div className="cartao">
         <h3>🔔 Lembretes no celular</h3>
         <p className="nota">Água a cada 2 horas (se estiver atrasado), foto das refeições nos horários do cardápio, pré-treino 90 min antes e registro depois do treino, peso, medidas e fotos a cada 14 dias, e um resumo às 21h30.</p>
         {!suporte.ok ? <p className="aviso">{suporte.motivo}</p> : (
@@ -157,16 +158,16 @@ export function Perfil({ perfil, aoEditar }: { perfil: TPerfil; aoEditar: () => 
             <Erro texto={notifErro} />
           </>
         )}
-      </div>
+      </div>}
 
-      <div className="cartao">
+      {!NO_CLAUDE && <div className="cartao">
         <h3>🔑 Código da casa e IA</h3>
         <p className="nota">O mesmo código nos dois celulares: libera a IA e junta os perfis do casal (um acompanha o outro, cardápio e mercado da casa).</p>
         <div className="linha">
           <input type="password" value={codigo} onChange={(ev) => setCodigo(ev.target.value)} placeholder="código" />
           <button onClick={() => acoes.setCodigoIA(codigo)}>{e.codigoIA && e.codigoIA === codigo.trim() ? 'Salvo ✓' : 'Salvar'}</button>
         </div>
-      </div>
+      </div>}
     </div>
   )
 }

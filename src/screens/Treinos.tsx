@@ -1,3 +1,4 @@
+import { NO_CLAUDE } from '../lib/claude'
 import { useMemo, useState } from 'react'
 import { acoes, dadosDe, hojeISO, useEstado } from '../lib/store'
 import { esportesDe, gastoTreino, METS, treinosDeHoje, treinosPorSemana } from '../lib/calc'
@@ -95,7 +96,7 @@ export function Treinos({ perfil }: { perfil: Perfil }) {
         )}
       </div>
 
-      <details className="cartao">
+      {!NO_CLAUDE && <details className="cartao">
         <summary><b>⌚ Enviar treinos do Apple Watch automaticamente</b></summary>
         <p className="nota">Configure uma vez no iPhone que está pareado com o relógio. Depois, ao terminar um treino no Apple Watch, ele aparece aqui sozinho.</p>
         <ol className="passos-lista">
@@ -106,7 +107,7 @@ export function Treinos({ perfil }: { perfil: Perfil }) {
           <li>Salve e faça um treino curto de teste no relógio.</li>
         </ol>
         <p className="nota">Os nomes das ações podem variar um pouco conforme a versão do iOS. Se não achar algum, me avise.</p>
-      </details>
+      </details>}
 
       {d.treinos.length > 0 && (
         <div className="cartao">

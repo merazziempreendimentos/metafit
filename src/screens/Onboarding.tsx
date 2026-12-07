@@ -1,3 +1,4 @@
+import { NO_CLAUDE } from '../lib/claude'
 import { useState } from 'react'
 import { acoes, estadoAtual, hojeISO } from '../lib/store'
 import { DICAS_FOTOS, DICAS_GERAIS, MEDIDAS } from '../lib/medidas'
@@ -93,7 +94,7 @@ export function Onboarding({ inicial, aoTerminar }: { inicial?: Perfil; aoTermin
       {passo === 0 && (
         <section>
           <h2>Vamos começar por você</h2>
-          {!inicial && (
+          {!inicial && !NO_CLAUDE && (
             <label>Código da casa (o mesmo do seu par)
               <input defaultValue={estadoAtual().codigoIA ?? ''} placeholder="ex.: mf-xxxxxx" onBlur={(e) => e.target.value.trim() && acoes.setCodigoIA(e.target.value)} />
             </label>

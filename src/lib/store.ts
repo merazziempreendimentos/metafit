@@ -19,6 +19,8 @@ export const dadosVazios = (): DadosPessoa => ({ refeicoes: [], treinos: [], com
 const ouvintes = new Set<() => void>()
 const ouvintesMudancaLocal = new Set<() => void>()
 export const aoMudarLocal = (f: () => void) => ouvintesMudancaLocal.add(f)
+/** Avisa a cada alteração do estado (usado para guardar na nuvem do Claude). */
+export const aoSalvar = (f: () => void) => ouvintes.add(f)
 
 /** Marca que a pessoa mudou neste aparelho (para enviar à casa). */
 function tocar(e: Estado, id: string): Estado {
@@ -26,8 +28,8 @@ function tocar(e: Estado, id: string): Estado {
   return { ...e, versoes: { ...e.versoes, [id]: Date.now() } }
 }
 
-function salvar(novo: Estado) {
-  estado = novo
+function salvar(novo: Estado, manterData = false) {
+  estado = manterData ? novo : { ...novo, salvoEm: Date.now() }
   try {
     localStorage.setItem(CHAVE, JSON.stringify(estado))
   } catch {
@@ -60,6 +62,10 @@ export const acoes = {
   ajustarMeta(id: string, ajusteKcal: number) {
     const perfis = estado.perfis.map((x) => (x.id === id ? { ...x, ajusteKcal: ajusteKcal || undefined } : x))
     salvar(tocar({ ...estado, perfis }, id))
+  },
+  /** Substitui o estado pelo que veio da nuvem (sem marcar como mudança nova). */
+  carregarNuvem(e: Estado) {
+    salvar(e, true)
   },
   ativar(id: string | undefined) {
     salvar({ ...estado, ativoId: id })

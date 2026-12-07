@@ -2,10 +2,15 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
+const noClaude = process.env.VITE_CLAUDE === '1'
+
 export default defineConfig({
+  // Dentro do Claude: caminhos relativos e sem PWA (service worker não roda lá).
+  base: noClaude ? './' : '/',
+  build: noClaude ? { outDir: 'dist-claude', assetsInlineLimit: 0 } : undefined,
   plugins: [
     react(),
-    VitePWA({
+    !noClaude && VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       workbox: { importScripts: ['push-sw.js'], navigateFallbackDenylist: [/^\/api\//] },

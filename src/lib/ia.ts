@@ -1,6 +1,8 @@
 import { agendaTreinos, gastoTotal, gorduraMarinha, idade, imc, macros, metaAguaMl, metaCalorica } from './calc'
 import { estadoAtual } from './store'
 import type { Perfil } from './types'
+import { NO_CLAUDE, paraBlob, usarSample } from './claude'
+import { INSTRUCOES, LONGOS, SISTEMA } from './prompts'
 
 export type AcaoIA = 'prato' | 'cardapio' | 'cardapioCasa' | 'nota' | 'corpo' | 'coach' | 'trocarRefeicao' | 'receitas' | 'restaurante' | 'relatorio' | 'chat' | 'ajustarCardapio'
 
@@ -29,6 +31,7 @@ export function contextoPerfil(p: Perfil) {
 }
 
 export async function pedirIA<T>(acao: AcaoIA, contexto: unknown, opcoes: { imagens?: string[]; texto?: string; longo?: boolean } = {}): Promise<T> {
+  if (NO_CLAUDE) return pedirClaude<T>(acao, contexto, opcoes)
   const codigo = estadoAtual().codigoIA
   if (!codigo) throw new ErroIA('Configure a IA primeiro em Perfil → Configurar IA.')
   // Tudo vai pela fila (sem o limite de 30 s das funções normais), desde que o
@@ -84,4 +87,53 @@ async function pedirIALongo<T>(codigo: string, acao: AcaoIA, contexto: unknown, 
     await espera(1200)
   }
   throw new ErroIA('A IA demorou demais para responder. Tente de novo em alguns minutos.')
+}
+
+/** Extrai o JSON da resposta (mesmo se vier com texto em volta). */
+function lerJSON(texto: string): unknown {
+  const limpo = texto.replace(/^```(json)?|```$/g, '').trim()
+  try {
+    return JSON.parse(limpo)
+  } catch {
+    const i = limpo.indexOf('{'), f = limpo.lastIndexOf('}')
+    if (i >= 0 && f > i) return JSON.parse(limpo.slice(i, f + 1))
+    throw new ErroIA('A IA respondeu num formato inesperado. Tente de novo.')
+  }
+}
+
+const RAPIDOS: AcaoIA[] = ['chat', 'prato', 'coach', 'restaurante']
+
+/** Dentro do Claude: a IA roda no plano do Claude de quem está usando o app. */
+async function pedirClaude<T>(acao: AcaoIA, contexto: unknown, opcoes: { imagens?: string[]; texto?: string }): Promise<T> {
+  const sample = await usarSample()
+  if (!sample) throw new ErroIA('A IA do Claude não está disponível aqui. Abra o MetaFit pelo app ou site do Claude, com a sua conta.')
+  let imagens: Blob[] = []
+  if (opcoes.imagens?.length) {
+    const lim = await sample.limits().catch(() => ({ images: false }))
+    if (!lim.images) throw new ErroIA('Aqui o Claude não aceita fotos. Descreva em texto o que comeu ou treinou.')
+    imagens = opcoes.imagens.slice(0, 4).map(paraBlob)
+  }
+  const pedido = [
+    SISTEMA,
+    INSTRUCOES[acao],
+    `Dados da pessoa e contexto (JSON):\n${JSON.stringify(contexto ?? {})}`,
+    opcoes.texto ? `${acao === 'chat' ? 'Mensagem da pessoa agora' : 'Observação da pessoa'}: ${opcoes.texto.slice(0, 2000)}` : '',
+    imagens.length ? `A pessoa mandou ${imagens.length} foto(s) junto.` : '',
+    'Responda SOMENTE com o JSON, começando em { e terminando em }.',
+  ].filter(Boolean).join('\n\n')
+  try {
+    const r = await sample(pedido, {
+      images: imagens.length ? imagens : undefined,
+      modelTier: RAPIDOS.includes(acao) ? 'quick' : LONGOS.includes(acao) ? 'complex' : 'default',
+      cache: false,
+    })
+    if (r.truncated) throw new ErroIA('A resposta da IA ficou grande demais e veio cortada. Tente de novo.')
+    return lerJSON(r.text) as T
+  } catch (e) {
+    if (e instanceof ErroIA) throw e
+    const code = (e as { code?: string })?.code
+    if (code === 'rate_limited') throw new ErroIA('Você atingiu o limite de uso do Claude por agora. Espere um pouco e tente de novo.')
+    if (code === 'not_granted') throw new ErroIA('Libere o uso do Claude neste app (toque em Permitir quando o Claude pedir).')
+    throw new ErroIA((e as { message?: string })?.message || 'O Claude não respondeu agora. Tente de novo.')
+  }
 }
