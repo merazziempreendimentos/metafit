@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { DadosPessoa, Estado, Perfil, RegistroDia } from './types'
+import type { CardapioCasa, DadosPessoa, Estado, Perfil, PessoaSync, RegistroDia } from './types'
 
 const CHAVE = 'metafit:v1'
 
@@ -17,6 +17,14 @@ let estado: Estado = carregar()
 
 export const dadosVazios = (): DadosPessoa => ({ refeicoes: [], treinos: [], compras: [], avaliacoes: [] })
 const ouvintes = new Set<() => void>()
+const ouvintesMudancaLocal = new Set<() => void>()
+export const aoMudarLocal = (f: () => void) => ouvintesMudancaLocal.add(f)
+
+/** Marca que a pessoa mudou neste aparelho (para enviar à casa). */
+function tocar(e: Estado, id: string): Estado {
+  setTimeout(() => ouvintesMudancaLocal.forEach((f) => f()), 0)
+  return { ...e, versoes: { ...e.versoes, [id]: Date.now() } }
+}
 
 function salvar(novo: Estado) {
   estado = novo
@@ -46,17 +54,18 @@ export const acoes = {
   salvarPerfil(p: Perfil) {
     const existe = estado.perfis.some((x) => x.id === p.id)
     const perfis = existe ? estado.perfis.map((x) => (x.id === p.id ? p : x)) : [...estado.perfis, p]
-    salvar({ ...estado, perfis, ativoId: p.id })
+    salvar(tocar({ ...estado, perfis, ativoId: p.id }, p.id))
   },
   ativar(id: string | undefined) {
     salvar({ ...estado, ativoId: id })
   },
   setCodigoIA(codigo: string) {
+    setTimeout(() => ouvintesMudancaLocal.forEach((f) => f()), 0)
     salvar({ ...estado, codigoIA: codigo.trim() })
   },
   atualizarDados(perfilId: string, mudar: (d: DadosPessoa) => DadosPessoa) {
     const atual = estado.dados?.[perfilId] ?? dadosVazios()
-    salvar({ ...estado, dados: { ...estado.dados, [perfilId]: mudar(atual) } })
+    salvar(tocar({ ...estado, dados: { ...estado.dados, [perfilId]: mudar(atual) } }, perfilId))
   },
   atualizarDia(perfilId: string, mudar: (d: RegistroDia) => RegistroDia) {
     const data = hojeISO()
@@ -64,7 +73,38 @@ export const acoes = {
     const atual = lista.find((d) => d.data === data) ?? { data, aguaMl: 0 }
     const novo = mudar(atual)
     const resto = lista.filter((d) => d.data !== data)
-    salvar({ ...estado, registros: { ...estado.registros, [perfilId]: [...resto, novo] } })
+    salvar(tocar({ ...estado, registros: { ...estado.registros, [perfilId]: [...resto, novo] } }, perfilId))
+  },
+  salvarCardapioCasa(c: CardapioCasa) {
+    setTimeout(() => ouvintesMudancaLocal.forEach((f) => f()), 0)
+    salvar({ ...estado, cardapioCasa: { ...c, atualizadoEm: Date.now() } })
+  },
+  /** Aplica o que veio da casa (outro celular) sem marcar como mudança local. */
+  aplicarRemoto(pessoas: PessoaSync[], cardapio: CardapioCasa | undefined) {
+    let e = estado
+    for (const r of pessoas) {
+      const local = e.perfis.find((p) => p.id === r.id)
+      if (local && (e.versoes?.[r.id] ?? 0) >= r.atualizadoEm) continue
+      const fotosLocais = local?.fotos ?? []
+      const perfil = { ...r.perfil, fotos: fotosLocais.length ? fotosLocais : r.perfil.fotos }
+      const dLocal = e.dados?.[r.id]
+      const fotoRef = new Map(dLocal?.refeicoes.map((x) => [x.id, x.foto]) ?? [])
+      const fotoTr = new Map(dLocal?.treinos.map((x) => [x.id, x.foto]) ?? [])
+      const dados = {
+        ...r.dados,
+        refeicoes: r.dados.refeicoes.map((x) => ({ ...x, foto: x.foto ?? fotoRef.get(x.id) })),
+        treinos: r.dados.treinos.map((x) => ({ ...x, foto: x.foto ?? fotoTr.get(x.id) })),
+      }
+      e = {
+        ...e,
+        perfis: local ? e.perfis.map((p) => (p.id === r.id ? perfil : p)) : [...e.perfis, perfil],
+        dados: { ...e.dados, [r.id]: dados },
+        registros: { ...e.registros, [r.id]: r.registros },
+        versoes: { ...e.versoes, [r.id]: r.atualizadoEm },
+      }
+    }
+    if (cardapio && cardapio.atualizadoEm > (e.cardapioCasa?.atualizadoEm ?? 0)) e = { ...e, cardapioCasa: cardapio }
+    salvar({ ...e, sincronizadoEm: Date.now() })
   },
 }
 

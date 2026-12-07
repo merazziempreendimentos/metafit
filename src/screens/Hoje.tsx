@@ -3,6 +3,7 @@ import { acoes, agoraHora, dadosDe, diaDe, hojeISO, useEstado } from '../lib/sto
 import { macros, metaAguaMl, metaCalorica, situacaoMedicao } from '../lib/calc'
 import { contextoPerfil, pedirIA } from '../lib/ia'
 import type { Coach, Perfil, Refeicao } from '../lib/types'
+import { planoDaPessoa } from '../lib/cardapio'
 import { BotaoFoto, Carregando, diasEntre, Erro, miniatura, useIA } from './comum'
 
 const TIPOS = ['Café da manhã', 'Lanche da manhã', 'Almoço', 'Lanche da tarde', 'Jantar', 'Ceia', 'Beliscada']
@@ -36,7 +37,7 @@ export function pendencias(p: Perfil, e: ReturnType<typeof useEstado>) {
   if (treinouHoje || semTreino >= 2) lista.push({ texto: semTreino >= 2 && !treinouHoje ? `Treinar hoje (${semTreino > 30 ? 'nenhum treino registrado' : `${semTreino} dias sem treino`})` : 'Treino registrado', feito: treinouHoje })
   const ultimaFoto = p.fotos.map((f) => f.data).sort().at(-1)
   if (!ultimaFoto || diasEntre(ultimaFoto, hoje) >= 14) lista.push({ texto: 'Tirar fotos de evolução (a cada 14 dias)', feito: false })
-  if (!d.cardapio) lista.push({ texto: 'Gerar o cardápio da semana', feito: false })
+  if (!planoDaPessoa(e, p)) lista.push({ texto: 'Gerar o cardápio da semana', feito: false })
   return lista
 }
 
@@ -68,7 +69,7 @@ export function Hoje({ perfil, irParaPerfil }: { perfil: Perfil; irParaPerfil: (
         horario: agoraHora(),
         jaComeuHoje: refeicoes.map((x) => ({ tipo: x.tipo, descricao: x.descricao, kcal: x.kcal })),
         consumidoHoje: soma,
-        refeicaoPlanejada: d.cardapio?.dias[(new Date().getDay() + 6) % 7]?.refeicoes.find((x) => x.tipo.toLowerCase().includes(tipo.split(' ')[0].toLowerCase())),
+        refeicaoPlanejada: planoDaPessoa(e, perfil)?.dias[(new Date().getDay() + 6) % 7]?.refeicoes.find((x) => x.tipo.toLowerCase().includes(tipo.split(' ')[0].toLowerCase())),
       }, { imagens: foto ? [foto] : [], texto: obs || undefined }),
     )
     if (r) setResultado(r)

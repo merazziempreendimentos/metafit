@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { acoes, dadosDe, hojeISO, useEstado } from '../lib/store'
-import { gastoTreino, METS } from '../lib/calc'
+import { esportesDe, gastoTreino, METS, treinosPorSemana } from '../lib/calc'
 import type { Perfil, TreinoFeito } from '../lib/types'
 import { BotaoFoto, diasEntre, miniatura } from './comum'
 
@@ -10,9 +10,16 @@ export function Treinos({ perfil }: { perfil: Perfil }) {
   const e = useEstado()
   const d = dadosDe(e, perfil.id)
   const hoje = hojeISO()
-  const [mod, setMod] = useState(perfil.treinos?.modalidades[0] ?? 'Musculação')
-  const [min, setMin] = useState(String(perfil.treinos?.minutosPorTreino ?? 60))
-  const [int, setInt] = useState<TreinoFeito['intensidade']>(perfil.treinos?.intensidade ?? 'moderada')
+  const cfgs = esportesDe(perfil.treinos)
+  const primeiro = perfil.treinos?.modalidades[0] ?? 'Musculação'
+  const [mod, setModState] = useState(primeiro)
+  const [min, setMin] = useState(String(cfgs[primeiro]?.minutos ?? 60))
+  const [int, setInt] = useState<TreinoFeito['intensidade']>(cfgs[primeiro]?.intensidade ?? 'moderada')
+  function setMod(m: string) {
+    setModState(m)
+    if (cfgs[m]) { setMin(String(cfgs[m].minutos)); setInt(cfgs[m].intensidade) }
+  }
+  const meusEsportes = [...new Set([...(perfil.treinos?.modalidades ?? []), ...Object.keys(METS)])]
   const [kcalRelogio, setKcalRelogio] = useState('')
   const [foto, setFoto] = useState<string>()
   const [obs, setObs] = useState('')
@@ -34,7 +41,7 @@ export function Treinos({ perfil }: { perfil: Perfil }) {
   ).sort((a, b) => b[1].vezes - a[1].vezes)
   const nomeMes = (m: string) => new Date(m + '-15T12:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
   const semana = d.treinos.filter((t) => diasEntre(t.data, hoje) < 7)
-  const meta = perfil.treinos?.diasPorSemana ?? 3
+  const meta = treinosPorSemana(perfil.treinos) || 3
 
   async function salvar() {
     const t: TreinoFeito = {
@@ -56,7 +63,7 @@ export function Treinos({ perfil }: { perfil: Perfil }) {
 
       <div className="cartao">
         <h3>🏋️ Registrar treino de hoje</h3>
-        <select value={mod} onChange={(ev) => setMod(ev.target.value)}>{Object.keys(METS).map((m) => <option key={m}>{m}</option>)}</select>
+        <select value={mod} onChange={(ev) => setMod(ev.target.value)}>{meusEsportes.map((m) => <option key={m} value={m}>{m === 'Outro esporte' && perfil.treinos?.outroEsporte ? perfil.treinos.outroEsporte : m}</option>)}</select>
         {mod === 'Outro esporte' && <input placeholder="Qual esporte? (ex.: Muay Thai)" value={outro} onChange={(ev) => setOutro(ev.target.value)} />}
         <div className="linha">
           <label>Minutos<input inputMode="numeric" value={min} onChange={(ev) => setMin(ev.target.value)} /></label>

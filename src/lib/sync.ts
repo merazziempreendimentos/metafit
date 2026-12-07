@@ -1,0 +1,78 @@
+import { acoes, aoMudarLocal, dadosDe, estadoAtual } from './store'
+import type { CardapioCasa, PessoaSync } from './types'
+
+/**
+ * Sincroniza os perfis e o cardápio da casa entre os celulares do casal, usando o
+ * servidor do MetaFit. Fotos não sobem: ficam só no celular de quem tirou.
+ */
+const enviados: Record<string, number> = {}
+let cardapioEnviado = 0
+let rodando = false
+
+function cabecalho() {
+  const codigo = estadoAtual().codigoIA
+  return codigo ? { 'content-type': 'application/json', 'x-metafit-codigo': codigo } : undefined
+}
+
+function paraEnviar(id: string): PessoaSync | undefined {
+  const e = estadoAtual()
+  const perfil = e.perfis.find((p) => p.id === id)
+  if (!perfil) return
+  const d = dadosDe(e, id)
+  return {
+    id,
+    atualizadoEm: e.versoes?.[id] ?? 1,
+    perfil: { ...perfil, fotos: perfil.fotos.map((f) => ({ data: f.data })) },
+    dados: {
+      ...d,
+      refeicoes: d.refeicoes.slice(-150).map((r) => ({ ...r, foto: undefined })),
+      treinos: d.treinos.slice(-200).map((t) => ({ ...t, foto: undefined })),
+    },
+    registros: (e.registros[id] ?? []).slice(-120),
+  }
+}
+
+export async function sincronizar() {
+  const cab = cabecalho()
+  if (!cab || rodando || !navigator.onLine) return
+  rodando = true
+  try {
+    const r = await fetch('/api/casa', { headers: cab, cache: 'no-store' })
+    if (!r.ok) return
+    const remoto = (await r.json()) as { pessoas: PessoaSync[]; cardapio?: CardapioCasa }
+    acoes.aplicarRemoto(remoto.pessoas ?? [], remoto.cardapio ?? undefined)
+
+    const e = estadoAtual()
+    const noServidor = new Map((remoto.pessoas ?? []).map((p) => [p.id, p.atualizadoEm]))
+    for (const p of e.perfis) {
+      const versao = e.versoes?.[p.id] ?? 1 // perfis criados antes da sincronização
+      if (!p.onboardingCompleto) continue
+      if (versao > (noServidor.get(p.id) ?? 0) && versao !== enviados[p.id]) {
+        const corpo = paraEnviar(p.id)
+        if (!corpo) continue
+        const ok = await fetch('/api/casa', { method: 'POST', headers: cab, body: JSON.stringify({ pessoa: corpo }) })
+        if (ok.ok) enviados[p.id] = versao
+      }
+    }
+    const c = e.cardapioCasa
+    if (c && c.atualizadoEm > (remoto.cardapio?.atualizadoEm ?? 0) && c.atualizadoEm !== cardapioEnviado) {
+      const ok = await fetch('/api/casa', { method: 'POST', headers: cab, body: JSON.stringify({ cardapio: c }) })
+      if (ok.ok) cardapioEnviado = c.atualizadoEm
+    }
+  } catch {
+    /* sem internet: tenta de novo depois */
+  } finally {
+    rodando = false
+  }
+}
+
+let timer: ReturnType<typeof setTimeout> | undefined
+export function iniciarSincronizacao() {
+  sincronizar()
+  aoMudarLocal(() => {
+    clearTimeout(timer)
+    timer = setTimeout(sincronizar, 2500)
+  })
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sincronizar() })
+  setInterval(() => { if (document.visibilityState === 'visible') sincronizar() }, 60000)
+}

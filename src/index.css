@@ -93,3 +93,6 @@ select.mes { width: auto; padding: 6px 8px; font-size: 14px; margin: 0; text-tra
 .camera-erro { position: absolute; top: 45%; left: 16px; right: 16px; background: #262626; padding: 12px; border-radius: 12px; }
 button.foto { background: var(--cartao); color: var(--texto); padding: 0; aspect-ratio: 3/4; border: 2px dashed var(--borda); overflow: hidden; display: grid; place-items: center; font-weight: 500; text-transform: capitalize; }
 button.foto img { width: 100%; height: 100%; object-fit: cover; }
+.porcao + .porcao { border-top: 1px dashed var(--borda); margin-top: 8px; }
+.pequeno-check { margin: 0; font-size: 13px; font-weight: 500; white-space: nowrap; }
+.detalhe { display: block; color: var(--suave); font-size: 12px; font-weight: 400; }

@@ -3,7 +3,7 @@
  * (variável GEMINI_API_KEY no Netlify) e nunca vai para o celular nem para o repositório.
  */
 
-export type Acao = 'prato' | 'cardapio' | 'nota' | 'corpo' | 'coach'
+export type Acao = 'prato' | 'cardapio' | 'cardapioCasa' | 'nota' | 'corpo' | 'coach'
 
 export const SISTEMA = `Você é o assistente do app MetaFit: nutricionista esportivo e personal trainer brasileiro, experiente, prático e acolhedor, mas que cobra com firmeza quando precisa.
 Regras:
@@ -26,6 +26,18 @@ Repita preparos para facilitar (cozinhar em lote), mas varie o suficiente.
 Depois, gere a lista de mercado para a semana inteira, somando quantidades e agrupando por categoria.
 Responda no formato:
 {"resumo": string, "dias": [{"dia": "Segunda"|"Terça"|"Quarta"|"Quinta"|"Sexta"|"Sábado"|"Domingo", "refeicoes": [{"tipo": string, "horario": string, "itens": [{"nome": string, "quantidade": string, "kcal": number}], "kcal": number, "livre": boolean}], "kcal": number, "proteina": number, "carbo": number, "gordura": number}], "listaMercado": [{"categoria": string, "item": string, "quantidade": string}], "dicas": [string]}`,
+
+  cardapioCasa: `Monte o cardápio semanal (segunda a domingo) da CASA, para todas as pessoas enviadas em "pessoas", que cozinham e comem juntas.
+Regras:
+- Nas refeições listadas em "refeicoesJuntos" (ex.: Almoço, Jantar), o PRATO É O MESMO para todos (mesmos alimentos e preparo, cozinhados juntos); só mudam as QUANTIDADES de cada um, em gramas e medida caseira, para bater a meta de cada pessoa. Marque "juntos": true.
+- Nas outras refeições (ex.: café da manhã, lanches), cada pessoa pode ter itens diferentes, conforme gostos e rotina. Marque "juntos": false.
+- Cada pessoa deve bater a própria meta diária de kcal e macros (tolerância de 5%), respeitando gostos, restrições, o que não abre mão, horários e número de refeições.
+- Inclua UMA refeição livre por semana, de preferência juntos (ex.: sábado à noite), com orientação para cada um. Encaixe álcool e doces com quantidade e momento certos, em vez de proibir.
+- Repita preparos para facilitar cozinhar em lote, mas varie o suficiente.
+- Use exatamente os nomes das pessoas como chaves em "porPessoa" e "totais".
+- A lista de mercado é da casa: SOME as quantidades de todas as pessoas na semana (ex.: Wesley 5 bananas + Julia 10 = 15 bananas), em unidades de compra (kg, g, unidades, pacotes, dúzias), e explique a soma em "detalhe".
+Responda no formato:
+{"resumo": string, "dias": [{"dia": "Segunda"|"Terça"|"Quarta"|"Quinta"|"Sexta"|"Sábado"|"Domingo", "refeicoes": [{"tipo": string, "horario": string, "juntos": boolean, "livre": boolean, "porPessoa": {"<nome>": {"itens": [{"nome": string, "quantidade": string, "kcal": number}], "kcal": number}}}], "totais": {"<nome>": {"kcal": number, "proteina": number, "carbo": number, "gordura": number}}}], "listaMercado": [{"categoria": string, "item": string, "quantidade": string, "detalhe": string}], "dicas": [string]}`,
 
   nota: `Leia a foto da nota fiscal (cupom/NFC-e) de supermercado. Extraia os itens comprados.
 Compare com a lista de mercado enviada: o que foi comprado, o que faltou e o que foi comprado fora da lista.

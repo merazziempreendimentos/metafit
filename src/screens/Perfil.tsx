@@ -127,8 +127,8 @@ export function Perfil({ perfil, aoEditar }: { perfil: TPerfil; aoEditar: () => 
       {camera && <CameraTimer pose={camera} aoFechar={() => setCamera(undefined)} aoCapturar={(u) => { setFotos((f) => ({ ...f, [camera]: u })); setCamera(undefined) }} />}
 
       <div className="cartao">
-        <h3>🔑 Configurar IA</h3>
-        <p className="nota">Digite o código de acesso do MetaFit (o mesmo nos dois celulares).</p>
+        <h3>🔑 Código da casa e IA</h3>
+        <p className="nota">O mesmo código nos dois celulares: libera a IA e junta os perfis do casal (um acompanha o outro, cardápio e mercado da casa).</p>
         <div className="linha">
           <input type="password" value={codigo} onChange={(ev) => setCodigo(ev.target.value)} placeholder="código" />
           <button onClick={() => acoes.setCodigoIA(codigo)}>{e.codigoIA && e.codigoIA === codigo.trim() ? 'Salvo ✓' : 'Salvar'}</button>

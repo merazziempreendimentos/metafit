@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { acoes, hojeISO } from '../lib/store'
+import { acoes, estadoAtual, hojeISO } from '../lib/store'
 import { DICAS_FOTOS, DICAS_GERAIS, MEDIDAS } from '../lib/medidas'
-import { METS } from '../lib/calc'
+import { esportesDe, METS } from '../lib/calc'
 import { CameraTimer } from './CameraTimer'
 import type { Alimentacao, FotoRegistro, Metas, Perfil, Treinos } from '../lib/types'
 
@@ -53,6 +53,7 @@ export function Onboarding({ inicial, aoTerminar }: { inicial?: Perfil; aoTermin
   const metas: Metas = p.metas ?? { objetivo: 'emagrecer', focoCorpo: [] }
   const alim = p.alimentacao ?? alimentacaoPadrao
   const tr = p.treinos ?? treinosPadrao
+  const esportes = esportesDe(tr)
 
   const set = (parcial: Partial<Perfil>) => setP((x) => ({ ...x, ...parcial }))
   const setMetas = (m: Partial<Metas>) => set({ metas: { ...metas, ...m } })
@@ -72,7 +73,10 @@ export function Onboarding({ inicial, aoTerminar }: { inicial?: Perfil; aoTermin
     if (passo < PASSOS.length - 1) return setPasso(passo + 1)
     const fotos = foto.frente || foto.lado || foto.costas ? [...p.fotos.filter((f) => f.data !== foto.data), foto] : p.fotos
     const historicoMedidas = p.historicoMedidas?.length ? p.historicoMedidas : [{ data: hojeISO(), pesoKg: p.pesoKg, medidas: p.medidas }]
-    acoes.salvarPerfil({ ...p, metas, alimentacao: alim, treinos: tr, fotos, historicoMedidas, onboardingCompleto: true })
+    const cfgs = Object.fromEntries(tr.modalidades.map((m) => [m, esportes[m] ?? { vezesPorSemana: 2, minutos: 60, intensidade: 'moderada' as const }]))
+    const vals = Object.values(cfgs)
+    const trFinal: Treinos = { ...tr, esportes: cfgs, diasPorSemana: Math.min(7, vals.reduce((x, e) => x + e.vezesPorSemana, 0)), minutosPorTreino: vals.length ? Math.round(vals.reduce((x, e) => x + e.minutos, 0) / vals.length) : 0 }
+    acoes.salvarPerfil({ ...p, metas, alimentacao: alim, treinos: trFinal, fotos, historicoMedidas, onboardingCompleto: true })
     aoTerminar()
   }
 
@@ -89,6 +93,11 @@ export function Onboarding({ inicial, aoTerminar }: { inicial?: Perfil; aoTermin
       {passo === 0 && (
         <section>
           <h2>Vamos começar por você</h2>
+          {!inicial && (
+            <label>Código da casa (o mesmo do seu par)
+              <input defaultValue={estadoAtual().codigoIA ?? ''} placeholder="ex.: mf-xxxxxx" onBlur={(e) => e.target.value.trim() && acoes.setCodigoIA(e.target.value)} />
+            </label>
+          )}
           <label>Nome<input value={p.nome} onChange={(e) => set({ nome: e.target.value })} /></label>
           <label>Sexo
             <div className="opcoes">
@@ -213,16 +222,25 @@ export function Onboarding({ inicial, aoTerminar }: { inicial?: Perfil; aoTermin
           {tr.modalidades.includes('Outro esporte') && (
             <label>Qual outro esporte?<input value={tr.outroEsporte ?? ''} onChange={(e) => setTr({ outroEsporte: e.target.value })} placeholder="Ex.: Muay Thai, Vôlei" /></label>
           )}
-          <div className="linha">
-            <label>Dias por semana<input inputMode="numeric" value={tr.diasPorSemana} onChange={(e) => setTr({ diasPorSemana: num(e.target.value) })} /></label>
-            <label>Minutos por treino<input inputMode="numeric" value={tr.minutosPorTreino} onChange={(e) => setTr({ minutosPorTreino: num(e.target.value) })} /></label>
-          </div>
-          <label>Intensidade</label>
-          <div className="opcoes">
-            {([['leve', 'Leve'], ['moderada', 'Moderada'], ['intensa', 'Intensa']] as const).map(([v, n]) => (
-              <button key={v} className={tr.intensidade === v ? 'sel' : ''} onClick={() => setTr({ intensidade: v })}>{n}</button>
-            ))}
-          </div>
+          {tr.modalidades.length > 0 && <p className="nota">Para cada esporte, diga quantas vezes por semana, quanto tempo e a intensidade.</p>}
+          {tr.modalidades.map((m) => {
+            const cfg = esportes[m] ?? { vezesPorSemana: 2, minutos: 60, intensidade: 'moderada' as const }
+            const setCfg = (c: Partial<typeof cfg>) => setTr({ esportes: { ...esportes, [m]: { ...cfg, ...c } } })
+            return (
+              <div key={m} className="cartao">
+                <h3>{m === 'Outro esporte' ? tr.outroEsporte || m : m}</h3>
+                <div className="linha">
+                  <label>Vezes/semana<input inputMode="numeric" value={cfg.vezesPorSemana} onChange={(e) => setCfg({ vezesPorSemana: num(e.target.value) })} /></label>
+                  <label>Minutos<input inputMode="numeric" value={cfg.minutos} onChange={(e) => setCfg({ minutos: num(e.target.value) })} /></label>
+                </div>
+                <div className="opcoes">
+                  {([['leve', 'Leve'], ['moderada', 'Moderada'], ['intensa', 'Intensa']] as const).map(([v, n]) => (
+                    <button key={v} className={cfg.intensidade === v ? 'sel' : ''} onClick={() => setCfg({ intensidade: v })}>{n}</button>
+                  ))}
+                </div>
+              </div>
+            )
+          })}
           <label>No trabalho você fica</label>
           <div className="opcoes">
             {([['sentado', 'Sentado'], ['misto', 'Misto'], ['em_pe', 'Em pé / andando']] as const).map(([v, n]) => (

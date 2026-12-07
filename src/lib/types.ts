@@ -39,7 +39,11 @@ export type Alimentacao = {
   cozinha: 'nao' | 'as_vezes' | 'sempre'
 }
 
+export type Intensidade = 'leve' | 'moderada' | 'intensa'
+export type ConfigEsporte = { vezesPorSemana: number; minutos: number; intensidade: Intensidade }
+
 export type Treinos = {
+  esportes?: Record<string, ConfigEsporte>
   modalidades: string[]
   outroEsporte?: string
   diasPorSemana: number
@@ -158,4 +162,26 @@ export type Estado = {
   registros: Record<string, RegistroDia[]> // por perfil
   dados?: Record<string, DadosPessoa> // por perfil
   codigoIA?: string
+  versoes?: Record<string, number> // última alteração local de cada pessoa (ms)
+  cardapioCasa?: CardapioCasa
+  sincronizadoEm?: number
 }
+
+export type PorcaoPessoa = { itens: ItemRefeicao[]; kcal: number }
+export type RefeicaoCasa = { tipo: string; horario: string; juntos: boolean; livre: boolean; porPessoa: Record<string, PorcaoPessoa> }
+export type DiaCasa = { dia: string; refeicoes: RefeicaoCasa[]; totais: Record<string, { kcal: number; proteina: number; carbo: number; gordura: number }> }
+
+/** Cardápio da casa: refeições em conjunto com a porção de cada um e lista de mercado somada. */
+export type CardapioCasa = {
+  geradoEm: string
+  atualizadoEm: number
+  pessoas: { id: string; nome: string }[]
+  refeicoesJuntos: string[]
+  resumo: string
+  dias: DiaCasa[]
+  listaMercado: (ItemMercado & { detalhe?: string })[]
+  dicas: string[]
+}
+
+/** O que cada celular manda para a casa (sem fotos, que ficam só no aparelho). */
+export type PessoaSync = { id: string; atualizadoEm: number; perfil: Perfil; dados: DadosPessoa; registros: RegistroDia[] }

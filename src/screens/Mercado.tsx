@@ -2,18 +2,22 @@ import { useState } from 'react'
 import { acoes, dadosDe, hojeISO, useEstado } from '../lib/store'
 import { contextoPerfil, pedirIA } from '../lib/ia'
 import type { Compra, Perfil } from '../lib/types'
+import { planoDaPessoa } from '../lib/cardapio'
 import { BotaoFoto, Carregando, Erro, useIA } from './comum'
 
 export function Mercado({ perfil }: { perfil: Perfil }) {
   const e = useEstado()
   const d = dadosDe(e, perfil.id)
-  const lista = d.cardapio?.listaMercado ?? []
+  const plano = planoDaPessoa(e, perfil)
+  const casa = e.cardapioCasa
+  const lista = casa?.listaMercado ?? plano?.listaMercado ?? []
   const [nota, setNota] = useState<string>()
   const ia = useIA()
   const categorias = [...new Set(lista.map((i) => i.categoria))]
   const ultima = d.compras.at(-1)
 
   function marcar(idx: number) {
+    if (casa) return acoes.salvarCardapioCasa({ ...casa, listaMercado: casa.listaMercado.map((i, j) => (j === idx ? { ...i, comprado: !i.comprado } : i)) })
     acoes.atualizarDados(perfil.id, (x) => x.cardapio ? ({
       ...x,
       cardapio: { ...x.cardapio, listaMercado: x.cardapio.listaMercado.map((i, j) => (j === idx ? { ...i, comprado: !i.comprado } : i)) },
@@ -26,7 +30,7 @@ export function Mercado({ perfil }: { perfil: Perfil }) {
       pedirIA<Omit<Compra, 'id' | 'data'>>('nota', {
         pessoa: contextoPerfil(perfil),
         listaMercado: lista.map((i) => `${i.item} (${i.quantidade})`),
-        cardapioDaSemana: d.cardapio?.dias.map((x) => ({ dia: x.dia, refeicoes: x.refeicoes.map((y) => `${y.tipo}: ${y.itens.map((i) => i.nome).join(', ')}`) })),
+        cardapioDaSemana: plano?.dias.map((x) => ({ dia: x.dia, refeicoes: x.refeicoes.map((y) => `${y.tipo}: ${y.itens.map((i) => i.nome).join(', ')}`) })),
       }, { imagens: [nota] }),
     )
     if (r) {
@@ -38,6 +42,7 @@ export function Mercado({ perfil }: { perfil: Perfil }) {
   return (
     <div className="tela">
       <h1>Mercado</h1>
+      {casa && <p className="nota">Lista da casa ({casa.pessoas.map((x) => x.nome).join(' + ')}), com as quantidades somadas.</p>}
       {lista.length === 0 ? <p className="nota">Gere o cardápio da semana e a lista de mercado aparece aqui.</p> : (
         <>
           <p className="nota">{lista.filter((i) => i.comprado).length} de {lista.length} itens marcados</p>
@@ -46,7 +51,7 @@ export function Mercado({ perfil }: { perfil: Perfil }) {
               <h3>{cat}</h3>
               {lista.map((i, idx) => i.categoria === cat && (
                 <label key={idx} className={`check item-lista ${i.comprado ? 'riscado' : ''}`}>
-                  <input type="checkbox" checked={!!i.comprado} onChange={() => marcar(idx)} /> {i.item} <span className="nota">{i.quantidade}</span>
+                  <input type="checkbox" checked={!!i.comprado} onChange={() => marcar(idx)} /> <span>{i.item} <span className="nota">{i.quantidade}</span>{'detalhe' in i && i.detalhe ? <small className="detalhe">{String(i.detalhe)}</small> : null}</span>
                 </label>
               ))}
             </div>

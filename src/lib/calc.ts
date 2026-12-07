@@ -1,4 +1,4 @@
-import type { Perfil, Treinos } from './types'
+import type { ConfigEsporte, Perfil, Treinos } from './types'
 
 export function idade(nascimento: string, hoje = new Date()): number {
   const n = new Date(nascimento)
@@ -14,13 +14,25 @@ export function tmb(p: Pick<Perfil, 'sexo' | 'pesoKg' | 'alturaCm' | 'nascimento
   return Math.round(p.sexo === 'M' ? base + 5 : base - 161)
 }
 
-/** Fator de atividade combinando trabalho e treinos. */
+/** Configuração de cada esporte (tempo, intensidade, vezes por semana). Converte cadastros antigos. */
+export function esportesDe(t?: Treinos): Record<string, ConfigEsporte> {
+  if (!t) return {}
+  if (t.esportes) return Object.fromEntries(Object.entries(t.esportes).filter(([n]) => t.modalidades.includes(n)))
+  const vezes = Math.max(1, Math.round(t.diasPorSemana / Math.max(1, t.modalidades.length)))
+  return Object.fromEntries(t.modalidades.map((m) => [m, { vezesPorSemana: vezes, minutos: t.minutosPorTreino, intensidade: t.intensidade }]))
+}
+
+export const treinosPorSemana = (t?: Treinos) => Object.values(esportesDe(t)).reduce((s, e) => s + e.vezesPorSemana, 0)
+
+/** Fator de atividade combinando trabalho e treinos de cada esporte. */
 export function fatorAtividade(t?: Treinos): number {
   if (!t) return 1.3
   let f = t.trabalho === 'sentado' ? 1.2 : t.trabalho === 'misto' ? 1.3 : 1.4
-  const horasSemana = (t.diasPorSemana * t.minutosPorTreino) / 60
-  const peso = t.intensidade === 'leve' ? 0.03 : t.intensidade === 'moderada' ? 0.045 : 0.06
-  f += Math.min(horasSemana * peso, 0.5)
+  const extra = Object.values(esportesDe(t)).reduce((s, e) => {
+    const peso = e.intensidade === 'leve' ? 0.03 : e.intensidade === 'moderada' ? 0.045 : 0.06
+    return s + ((e.vezesPorSemana * e.minutos) / 60) * peso
+  }, 0)
+  f += Math.min(extra, 0.6)
   return Math.round(f * 100) / 100
 }
 

@@ -2,7 +2,7 @@ import { gastoTotal, gorduraMarinha, idade, imc, macros, metaAguaMl, metaCaloric
 import { estadoAtual } from './store'
 import type { Perfil } from './types'
 
-export type AcaoIA = 'prato' | 'cardapio' | 'nota' | 'corpo' | 'coach'
+export type AcaoIA = 'prato' | 'cardapio' | 'cardapioCasa' | 'nota' | 'corpo' | 'coach'
 
 export class ErroIA extends Error {}
 
@@ -62,7 +62,7 @@ async function pedirIALongo<T>(codigo: string, acao: AcaoIA, contexto: unknown, 
   } catch (e) {
     throw e instanceof ErroIA ? e : new ErroIA('Sem conexão com a internet.')
   }
-  const limite = Date.now() + 4 * 60 * 1000
+  const limite = Date.now() + 8 * 60 * 1000
   await espera(8000)
   while (Date.now() < limite) {
     try {
