@@ -1,0 +1,120 @@
+import type { Perfil, Treinos } from './types'
+
+export function idade(nascimento: string, hoje = new Date()): number {
+  const n = new Date(nascimento)
+  let i = hoje.getFullYear() - n.getFullYear()
+  const m = hoje.getMonth() - n.getMonth()
+  if (m < 0 || (m === 0 && hoje.getDate() < n.getDate())) i--
+  return i
+}
+
+/** Taxa metabólica basal (Mifflin-St Jeor), em kcal/dia. */
+export function tmb(p: Pick<Perfil, 'sexo' | 'pesoKg' | 'alturaCm' | 'nascimento'>): number {
+  const base = 10 * p.pesoKg + 6.25 * p.alturaCm - 5 * idade(p.nascimento)
+  return Math.round(p.sexo === 'M' ? base + 5 : base - 161)
+}
+
+/** Fator de atividade combinando trabalho e treinos. */
+export function fatorAtividade(t?: Treinos): number {
+  if (!t) return 1.3
+  let f = t.trabalho === 'sentado' ? 1.2 : t.trabalho === 'misto' ? 1.3 : 1.4
+  const horasSemana = (t.diasPorSemana * t.minutosPorTreino) / 60
+  const peso = t.intensidade === 'leve' ? 0.03 : t.intensidade === 'moderada' ? 0.045 : 0.06
+  f += Math.min(horasSemana * peso, 0.5)
+  return Math.round(f * 100) / 100
+}
+
+/** Gasto energético total estimado (kcal/dia). */
+export function gastoTotal(p: Perfil): number {
+  return Math.round(tmb(p) * fatorAtividade(p.treinos))
+}
+
+/** Gasto estimado de um treino (MET × peso × horas). */
+export function gastoTreino(pesoKg: number, minutos: number, met: number): number {
+  return Math.round(met * pesoKg * (minutos / 60))
+}
+
+export const METS: Record<string, number> = {
+  Musculação: 5,
+  Corrida: 9.8,
+  Caminhada: 3.8,
+  Bike: 7.5,
+  Funcional: 8,
+  'Crossfit': 8,
+  Natação: 7,
+  Pilates: 3,
+  Yoga: 2.5,
+  'Beach tennis': 7,
+  Futebol: 7,
+  Dança: 5,
+}
+
+/** Meta calórica diária conforme objetivo, com limites de segurança. */
+export function metaCalorica(p: Perfil): { kcal: number; deficitDia: number; aviso?: string } {
+  const gasto = gastoTotal(p)
+  const minimo = p.sexo === 'M' ? 1500 : 1200
+  const m = p.metas
+  if (!m || m.objetivo === 'manter') return { kcal: gasto, deficitDia: 0 }
+  if (m.objetivo === 'ganhar_massa') return { kcal: gasto + 300, deficitDia: -300 }
+  if (m.objetivo === 'recomposicao') return { kcal: gasto - 250, deficitDia: 250 }
+
+  let deficit = 500
+  let aviso: string | undefined
+  if (m.pesoAlvo && m.prazoSemanas && m.pesoAlvo < p.pesoKg) {
+    // ~7700 kcal por kg de gordura
+    deficit = Math.round(((p.pesoKg - m.pesoAlvo) * 7700) / (m.prazoSemanas * 7))
+  }
+  const maxSeguro = Math.round(gasto * 0.25)
+  if (deficit > maxSeguro) {
+    aviso = `O prazo pede um déficit de ${deficit} kcal/dia, acima do recomendado. Limitei a ${maxSeguro} kcal/dia; considere um prazo maior.`
+    deficit = maxSeguro
+  }
+  let kcal = gasto - deficit
+  if (kcal < minimo) {
+    aviso = `A meta ficaria abaixo de ${minimo} kcal/dia, o que não é recomendado sem acompanhamento profissional.`
+    kcal = minimo
+    deficit = gasto - kcal
+  }
+  return { kcal, deficitDia: deficit, aviso }
+}
+
+/** Semanas estimadas para chegar ao peso-alvo com o déficit dado. */
+export function semanasEstimadas(pesoAtual: number, pesoAlvo: number, deficitDia: number): number | undefined {
+  if (deficitDia <= 0 || pesoAlvo >= pesoAtual) return undefined
+  return Math.ceil(((pesoAtual - pesoAlvo) * 7700) / (deficitDia * 7))
+}
+
+/** Macros em gramas: proteína por kg, gordura 25% das kcal, resto carbo. */
+export function macros(p: Perfil, kcal: number) {
+  const protPorKg = p.metas?.objetivo === 'manter' ? 1.6 : 2
+  const proteina = Math.round(p.pesoKg * protPorKg)
+  const gordura = Math.round((kcal * 0.25) / 9)
+  const carbo = Math.max(0, Math.round((kcal - proteina * 4 - gordura * 9) / 4))
+  return { proteina, gordura, carbo }
+}
+
+/** Meta de água: 35 ml/kg + 500 ml em dia de treino. */
+export function metaAguaMl(p: Perfil, diaDeTreino = false): number {
+  return Math.round((p.pesoKg * 35 + (diaDeTreino ? 500 : 0)) / 50) * 50
+}
+
+/** % de gordura pelo método da Marinha dos EUA (medidas em cm). */
+export function gorduraMarinha(p: Perfil): number | undefined {
+  const { pescoco, cintura, quadril } = p.medidas
+  const h = p.alturaCm
+  if (!pescoco || !cintura) return undefined
+  let bf: number
+  if (p.sexo === 'M') {
+    if (cintura <= pescoco) return undefined
+    bf = 495 / (1.0324 - 0.19077 * Math.log10(cintura - pescoco) + 0.15456 * Math.log10(h)) - 450
+  } else {
+    if (!quadril || cintura + quadril <= pescoco) return undefined
+    bf = 495 / (1.29579 - 0.35004 * Math.log10(cintura + quadril - pescoco) + 0.221 * Math.log10(h)) - 450
+  }
+  return Math.round(bf * 10) / 10
+}
+
+export function imc(p: Pick<Perfil, 'pesoKg' | 'alturaCm'>): number {
+  const m = p.alturaCm / 100
+  return Math.round((p.pesoKg / (m * m)) * 10) / 10
+}
