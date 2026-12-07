@@ -12,6 +12,8 @@ export type Medidas = {
   panturrilha?: number
 }
 
+export type RegistroMedidas = { data: string; pesoKg: number; medidas: Medidas }
+
 export type FotoRegistro = { data: string; frente?: string; lado?: string; costas?: string }
 
 export type Objetivo = 'emagrecer' | 'manter' | 'ganhar_massa' | 'recomposicao'
@@ -39,6 +41,7 @@ export type Alimentacao = {
 
 export type Treinos = {
   modalidades: string[]
+  outroEsporte?: string
   diasPorSemana: number
   minutosPorTreino: number
   intensidade: 'leve' | 'moderada' | 'intensa'
@@ -57,6 +60,7 @@ export type Perfil = {
   pesoKg: number
   medidas: Medidas
   fotos: FotoRegistro[]
+  historicoMedidas?: RegistroMedidas[]
   metas?: Metas
   alimentacao?: Alimentacao
   treinos?: Treinos

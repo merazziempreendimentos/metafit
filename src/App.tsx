@@ -39,7 +39,7 @@ export default function App() {
         ))}
         <button className="sec" onClick={() => setEditando('novo')}>+ Pessoa</button>
       </nav>
-      {aba === 'hoje' && <Hoje key={ativo.id} perfil={ativo} />}
+      {aba === 'hoje' && <Hoje key={ativo.id} perfil={ativo} irParaPerfil={() => { setAba('perfil'); setTimeout(() => document.getElementById('medidas')?.scrollIntoView(), 50) }} />}
       {aba === 'cardapio' && <Cardapio key={ativo.id} perfil={ativo} />}
       {aba === 'mercado' && <Mercado key={ativo.id} perfil={ativo} />}
       {aba === 'treinos' && <Treinos key={ativo.id} perfil={ativo} />}

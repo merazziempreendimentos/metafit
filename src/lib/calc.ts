@@ -47,6 +47,9 @@ export const METS: Record<string, number> = {
   'Beach tennis': 7,
   Futebol: 7,
   Dança: 5,
+  Padel: 6,
+  'Jiu Jitsu': 8,
+  'Outro esporte': 6,
 }
 
 /** Meta calórica diária conforme objetivo, com limites de segurança. */
@@ -117,4 +120,14 @@ export function gorduraMarinha(p: Perfil): number | undefined {
 export function imc(p: Pick<Perfil, 'pesoKg' | 'alturaCm'>): number {
   const m = p.alturaCm / 100
   return Math.round((p.pesoKg / (m * m)) * 10) / 10
+}
+
+export const INTERVALO_MEDICAO_DIAS = 14
+
+/** Data da última pesagem/medição e se já passou do prazo de 14 dias. */
+export function situacaoMedicao(p: Perfil, hoje: string) {
+  const ultima = p.historicoMedidas?.map((h) => h.data).sort().at(-1)
+  const dias = ultima ? Math.round((new Date(hoje).getTime() - new Date(ultima).getTime()) / 86400000) : undefined
+  const proxima = ultima ? new Date(new Date(ultima + 'T12:00').getTime() + INTERVALO_MEDICAO_DIAS * 86400000).toLocaleDateString('sv-SE') : hoje
+  return { ultima, dias, proxima, devida: dias === undefined || dias >= INTERVALO_MEDICAO_DIAS, feitaHoje: ultima === hoje }
 }

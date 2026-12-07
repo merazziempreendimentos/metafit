@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { acoes, agoraHora, dadosDe, diaDe, hojeISO, useEstado } from '../lib/store'
-import { macros, metaAguaMl, metaCalorica } from '../lib/calc'
+import { macros, metaAguaMl, metaCalorica, situacaoMedicao } from '../lib/calc'
 import { contextoPerfil, pedirIA } from '../lib/ia'
 import type { Coach, Perfil, Refeicao } from '../lib/types'
 import { BotaoFoto, Carregando, diasEntre, Erro, miniatura, useIA } from './comum'
@@ -28,7 +28,8 @@ export function pendencias(p: Perfil, e: ReturnType<typeof useEstado>) {
   const alvoRef = p.alimentacao?.refeicoesPorDia ?? 4
   lista.push({ texto: `Fotografar as refeições (${Math.min(refeicoesHoje, alvoRef)}/${alvoRef})`, feito: refeicoesHoje >= alvoRef })
   lista.push({ texto: `Beber ${metaAguaMl(p)} ml de água`, feito: dia.aguaMl >= metaAguaMl(p) })
-  lista.push({ texto: 'Registrar o peso na balança', feito: !!dia.pesoKg })
+  const med = situacaoMedicao(p, hoje)
+  if (med.devida || med.feitaHoje) lista.push({ texto: 'Pesar e tirar as medidas (a cada 14 dias)', feito: med.feitaHoje })
   const ultimoTreino = d.treinos.map((t) => t.data).sort().at(-1)
   const treinouHoje = ultimoTreino === hoje
   const semTreino = ultimoTreino ? diasEntre(ultimoTreino, hoje) : 99
@@ -39,7 +40,7 @@ export function pendencias(p: Perfil, e: ReturnType<typeof useEstado>) {
   return lista
 }
 
-export function Hoje({ perfil }: { perfil: Perfil }) {
+export function Hoje({ perfil, irParaPerfil }: { perfil: Perfil; irParaPerfil: () => void }) {
   const e = useEstado()
   const d = dadosDe(e, perfil.id)
   const dia = diaDe(e, perfil.id)
@@ -56,7 +57,6 @@ export function Hoje({ perfil }: { perfil: Perfil }) {
   const [tipo, setTipo] = useState(tipoPelaHora())
   const [obs, setObs] = useState('')
   const [resultado, setResultado] = useState<RespostaPrato>()
-  const [peso, setPeso] = useState('')
   const ia = useIA()
   const iaCoach = useIA()
 
@@ -87,7 +87,7 @@ export function Hoje({ perfil }: { perfil: Perfil }) {
       pedirIA<Omit<Coach, 'data'>>('coach', {
         pessoa: contextoPerfil(perfil),
         hora: agoraHora(),
-        hoje: { refeicoes: refeicoes.map((x) => ({ tipo: x.tipo, kcal: x.kcal, dentroDoPlano: x.dentroDoPlano })), consumido: soma, aguaMl: dia.aguaMl, pesoKg: dia.pesoKg },
+        hoje: { refeicoes: refeicoes.map((x) => ({ tipo: x.tipo, kcal: x.kcal, dentroDoPlano: x.dentroDoPlano })), consumido: soma, aguaMl: dia.aguaMl, pesoAtualKg: perfil.pesoKg, ultimaPesagem: med.ultima },
         pendencias: pend,
         ultimos7Dias: { refeicoes: ultimos7.length, foraDoPlano: ultimos7.filter((r) => !r.dentroDoPlano).length, treinos: d.treinos.filter((t) => diasEntre(t.data, hoje) < 7).length },
       }),
@@ -95,13 +95,7 @@ export function Hoje({ perfil }: { perfil: Perfil }) {
     if (r) acoes.atualizarDados(perfil.id, (x) => ({ ...x, coach: { ...r, data: hoje } }))
   }
 
-  function registrarPeso() {
-    const v = Number(peso.replace(',', '.'))
-    if (!v) return
-    acoes.atualizarDia(perfil.id, (x) => ({ ...x, pesoKg: v }))
-    acoes.salvarPerfil({ ...perfil, pesoKg: v })
-    setPeso('')
-  }
+  const med = situacaoMedicao(perfil, hoje)
 
   const coach = d.coach?.data === hoje ? d.coach : undefined
 
@@ -166,10 +160,10 @@ export function Hoje({ perfil }: { perfil: Perfil }) {
       </div>
 
       <div className="cartao">
-        <h3>⚖️ Peso de hoje</h3>
-        {dia.pesoKg ? <p>Registrado: {dia.pesoKg} kg ✅</p> : (
-          <div className="linha"><input inputMode="decimal" placeholder="kg" value={peso} onChange={(ev) => setPeso(ev.target.value)} /><button onClick={registrarPeso}>Salvar</button></div>
-        )}
+        <h3>⚖️ Peso e medidas</h3>
+        {med.feitaHoje ? <p>Registrados hoje ✅ Próxima vez: {new Date(med.proxima + 'T12:00').toLocaleDateString('pt-BR')}.</p>
+          : med.devida ? (<><p>Está na hora de se pesar e tirar as medidas{med.dias !== undefined ? ` (última vez há ${med.dias} dias)` : ''}.</p><button onClick={irParaPerfil}>Registrar agora</button></>)
+          : <p className="nota">Última vez há {med.dias} dias. Próxima: {new Date(med.proxima + 'T12:00').toLocaleDateString('pt-BR')} (a cada 14 dias).</p>}
       </div>
 
       {refeicoes.length > 0 && (

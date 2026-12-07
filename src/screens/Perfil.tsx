@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { acoes, dadosDe, hojeISO, useEstado } from '../lib/store'
-import { gastoTotal, gorduraMarinha, idade, imc, macros, metaAguaMl, metaCalorica, semanasEstimadas, tmb } from '../lib/calc'
+import { gastoTotal, gorduraMarinha, idade, imc, macros, metaAguaMl, metaCalorica, semanasEstimadas, situacaoMedicao, tmb } from '../lib/calc'
 import { contextoPerfil, pedirIA } from '../lib/ia'
-import { DICAS_FOTOS } from '../lib/medidas'
-import type { AvaliacaoCorpo, FotoRegistro, Perfil as TPerfil } from '../lib/types'
+import { DICAS_FOTOS, DICAS_GERAIS, MEDIDAS } from '../lib/medidas'
+import type { AvaliacaoCorpo, FotoRegistro, Medidas, Perfil as TPerfil } from '../lib/types'
 import { BotaoFoto, Carregando, Erro, useIA } from './comum'
 
 export function Perfil({ perfil, aoEditar }: { perfil: TPerfil; aoEditar: () => void }) {
@@ -18,6 +18,22 @@ export function Perfil({ perfil, aoEditar }: { perfil: TPerfil; aoEditar: () => 
   const ia = useIA()
   const ultimaAval = d.avaliacoes.at(-1)
   const ultimasFotos = perfil.fotos.at(-1)
+  const hoje = hojeISO()
+  const med = situacaoMedicao(perfil, hoje)
+  const [novoPeso, setNovoPeso] = useState('')
+  const [novasMedidas, setNovasMedidas] = useState<Medidas>({})
+  const historico = [...(perfil.historicoMedidas ?? [])].sort((a, b) => b.data.localeCompare(a.data))
+  const num = (v: string) => Number(v.replace(',', '.')) || undefined
+
+  function salvarMedicao() {
+    const peso = num(novoPeso)
+    if (!peso) return
+    const medidas = { ...perfil.medidas, ...Object.fromEntries(Object.entries(novasMedidas).filter(([, v]) => v)) }
+    const hist = [...(perfil.historicoMedidas ?? []).filter((h) => h.data !== hoje), { data: hoje, pesoKg: peso, medidas }]
+    acoes.salvarPerfil({ ...perfil, pesoKg: peso, medidas, historicoMedidas: hist })
+    acoes.atualizarDia(perfil.id, (x) => ({ ...x, pesoKg: peso }))
+    setNovoPeso(''); setNovasMedidas({})
+  }
 
   async function avaliar() {
     const imgs = [fotos.frente, fotos.lado, fotos.costas].filter(Boolean) as string[]
@@ -57,6 +73,31 @@ export function Perfil({ perfil, aoEditar }: { perfil: TPerfil; aoEditar: () => 
           {ultimaAval && <li><span>Gordura (foto, IA)</span><b>{ultimaAval.faixa}</b></li>}
           {sem && <li><span>Prazo estimado p/ meta</span><b>{sem} semanas</b></li>}
         </ul>
+      </div>
+
+      <div className="cartao" id="medidas">
+        <h3>⚖️ Peso e medidas (a cada 14 dias)</h3>
+        <p className="nota">{med.ultima ? `Última vez: ${new Date(med.ultima + 'T12:00').toLocaleDateString('pt-BR')}. ` : ''}{med.devida ? 'Está na hora de registrar!' : `Próxima: ${new Date(med.proxima + 'T12:00').toLocaleDateString('pt-BR')}.`}</p>
+        <details><summary>Como medir corretamente</summary><ul>{DICAS_GERAIS.map((x) => <li key={x}>{x}</li>)}</ul></details>
+        <label>Peso (kg)<input inputMode="decimal" value={novoPeso} onChange={(ev) => setNovoPeso(ev.target.value)} placeholder={String(perfil.pesoKg)} /></label>
+        {MEDIDAS.map((m) => (
+          <details key={m.chave} className="medida-linha">
+            <summary>{m.nome}: <input inputMode="decimal" value={novasMedidas[m.chave] ?? ''} placeholder={perfil.medidas[m.chave] ? `${perfil.medidas[m.chave]} cm` : 'cm'} onClick={(ev) => ev.stopPropagation()} onChange={(ev) => setNovasMedidas((x) => ({ ...x, [m.chave]: num(ev.target.value) }))} /></summary>
+            <p className="onde">📍 {m.onde}</p>{m.dica && <p className="dica">💡 {m.dica}</p>}
+          </details>
+        ))}
+        <p className="nota">Toque no nome da medida para ver onde medir. Campos vazios mantêm a medida anterior.</p>
+        <button disabled={!num(novoPeso)} onClick={salvarMedicao}>Salvar peso e medidas</button>
+        {historico.length > 0 && (
+          <table className="historico">
+            <thead><tr><th>Data</th><th>Peso</th><th>Cintura</th><th>Quadril</th></tr></thead>
+            <tbody>{historico.slice(0, 12).map((h, i) => {
+              const ant = historico[i + 1]
+              const dif = ant ? Math.round((h.pesoKg - ant.pesoKg) * 10) / 10 : undefined
+              return <tr key={h.data}><td>{new Date(h.data + 'T12:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</td><td>{h.pesoKg} kg{dif ? <small className={dif < 0 ? 'desceu' : 'subiu'}> {dif > 0 ? '+' : ''}{dif}</small> : null}</td><td>{h.medidas.cintura ?? '-'}</td><td>{h.medidas.quadril ?? '-'}</td></tr>
+            })}</tbody>
+          </table>
+        )}
       </div>
 
       <div className="cartao">

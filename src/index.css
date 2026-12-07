@@ -75,3 +75,10 @@ button.pequeno { padding: 6px 10px; font-size: 13px; }
 .abas button { flex: 1; background: none; color: var(--suave); display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; padding: 4px 0; }
 .abas button span { font-size: 20px; } .abas button.sel { color: var(--verde); }
 details summary { cursor: pointer; color: var(--verde); margin: 6px 0; }
+select.mes { width: auto; padding: 6px 8px; font-size: 14px; margin: 0; text-transform: capitalize; }
+.medida-linha summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--texto); font-weight: 600; }
+.medida-linha summary input { width: 110px; margin: 0; padding: 8px; }
+.historico { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
+.historico th, .historico td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--borda); }
+.historico th { color: var(--suave); font-weight: 500; }
+.desceu { color: var(--verde); } .subiu { color: #f87171; }

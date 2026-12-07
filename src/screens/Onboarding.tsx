@@ -69,7 +69,8 @@ export function Onboarding({ inicial, aoTerminar }: { inicial?: Perfil; aoTermin
   function proximo() {
     if (passo < PASSOS.length - 1) return setPasso(passo + 1)
     const fotos = foto.frente || foto.lado || foto.costas ? [...p.fotos.filter((f) => f.data !== foto.data), foto] : p.fotos
-    acoes.salvarPerfil({ ...p, metas, alimentacao: alim, treinos: tr, fotos, onboardingCompleto: true })
+    const historicoMedidas = p.historicoMedidas?.length ? p.historicoMedidas : [{ data: hojeISO(), pesoKg: p.pesoKg, medidas: p.medidas }]
+    acoes.salvarPerfil({ ...p, metas, alimentacao: alim, treinos: tr, fotos, historicoMedidas, onboardingCompleto: true })
     aoTerminar()
   }
 
@@ -213,6 +214,9 @@ export function Onboarding({ inicial, aoTerminar }: { inicial?: Perfil; aoTermin
               <button key={m} className={tr.modalidades.includes(m) ? 'sel' : ''} onClick={() => setTr({ modalidades: alterna(tr.modalidades, m) })}>{m}</button>
             ))}
           </div>
+          {tr.modalidades.includes('Outro esporte') && (
+            <label>Qual outro esporte?<input value={tr.outroEsporte ?? ''} onChange={(e) => setTr({ outroEsporte: e.target.value })} placeholder="Ex.: Muay Thai, Vôlei" /></label>
+          )}
           <div className="linha">
             <label>Dias por semana<input inputMode="numeric" value={tr.diasPorSemana} onChange={(e) => setTr({ diasPorSemana: num(e.target.value) })} /></label>
             <label>Minutos por treino<input inputMode="numeric" value={tr.minutosPorTreino} onChange={(e) => setTr({ minutosPorTreino: num(e.target.value) })} /></label>
