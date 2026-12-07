@@ -22,7 +22,7 @@ export function Cardapio({ perfil }: { perfil: Perfil }) {
         cardapioAnterior: c ? c.dias.map((x) => ({ dia: x.dia, refeicoes: x.refeicoes.map((y) => y.itens.map((i) => i.nome).join(', ')) })) : undefined,
         ultimaCompra: ultimaCompra ? { itens: ultimaCompra.itens.map((i) => i.nome), faltaram: ultimaCompra.faltaram } : undefined,
         refeicoesForaDoPlanoRecentes: d.refeicoes.filter((x) => !x.dentroDoPlano).slice(-10).map((x) => x.descricao),
-      }, { texto: pedido || undefined }),
+      }, { texto: pedido || undefined, longo: true }),
     )
     if (r) {
       acoes.atualizarDados(perfil.id, (x) => ({ ...x, cardapio: { ...r, geradoEm: hojeISO() } }))
@@ -67,7 +67,7 @@ export function Cardapio({ perfil }: { perfil: Perfil }) {
         <button disabled={ia.carregando} onClick={gerar}>{ia.carregando ? 'Montando…' : c ? 'Gerar de novo' : 'Gerar cardápio da semana'}</button>
         <Erro texto={ia.erro} />
       </div>
-      {ia.carregando && <Carregando texto="A IA está montando seu cardápio e a lista de mercado (pode levar até 1 minuto)…" />}
+      {ia.carregando && <Carregando texto="A IA está montando seu cardápio e a lista de mercado (pode levar 1 a 2 minutos; mantenha o app aberto)…" />}
     </div>
   )
 }
