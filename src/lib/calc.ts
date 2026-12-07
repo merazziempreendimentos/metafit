@@ -22,6 +22,28 @@ export function esportesDe(t?: Treinos): Record<string, ConfigEsporte> {
   return Object.fromEntries(t.modalidades.map((m) => [m, { vezesPorSemana: vezes, minutos: t.minutosPorTreino, intensidade: t.intensidade }]))
 }
 
+export const DIAS_SEMANA = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']
+const DIAS_EXTENSO: Record<string, string> = { Seg: 'Segunda', Ter: 'Terça', Qua: 'Quarta', Qui: 'Quinta', Sex: 'Sexta', Sáb: 'Sábado', Dom: 'Domingo' }
+export const diaSemanaHoje = () => DIAS_SEMANA[(new Date().getDay() + 6) % 7]
+
+/** Agenda semanal de treinos, por dia (ex.: { Segunda: ['Jiu Jitsu às 19:00, 75 min, intensa'] }). */
+export function agendaTreinos(t?: Treinos, nomeOutro?: string): Record<string, string[]> {
+  const agenda: Record<string, string[]> = {}
+  for (const [nome, e] of Object.entries(esportesDe(t))) {
+    for (const d of e.dias ?? []) {
+      const n = nome === 'Outro esporte' && nomeOutro ? nomeOutro : nome
+      ;(agenda[DIAS_EXTENSO[d]] ??= []).push(`${n}${e.horario ? ` às ${e.horario}` : ''}, ${e.minutos} min, ${e.intensidade}`)
+    }
+  }
+  return agenda
+}
+
+/** Esportes marcados para hoje. */
+export function treinosDeHoje(t?: Treinos): { nome: string; cfg: ConfigEsporte }[] {
+  const hoje = diaSemanaHoje()
+  return Object.entries(esportesDe(t)).filter(([, e]) => e.dias?.includes(hoje)).map(([nome, cfg]) => ({ nome, cfg })).sort((a, b) => (a.cfg.horario ?? '').localeCompare(b.cfg.horario ?? ''))
+}
+
 export const treinosPorSemana = (t?: Treinos) => Object.values(esportesDe(t)).reduce((s, e) => s + e.vezesPorSemana, 0)
 
 /** Fator de atividade combinando trabalho e treinos de cada esporte. */

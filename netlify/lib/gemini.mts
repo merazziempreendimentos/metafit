@@ -23,6 +23,7 @@ Responda no formato:
 Use o número de refeições e horários da rotina dela. Inclua UMA refeição livre na semana (no dia e refeição mais prováveis pela rotina, ex.: sábado à noite) com orientação de como fazer sem exagerar.
 Se ela bebe álcool ou come doce, encaixe com quantidade e momento certos em vez de proibir.
 Repita preparos para facilitar (cozinhar em lote), mas varie o suficiente.
+- Use a "agendaTreinosDaSemana" de cada pessoa: nos dias de treino, coloque um pré-treino leve 60 a 90 min antes do horário (carboidrato de fácil digestão + um pouco de proteína) e uma refeição pós-treino com proteína e carboidrato; distribua mais carboidrato nos dias e horários de treino e um pouco menos nos dias de descanso, mantendo a média semanal da meta. Treino de manhã cedo pede café da manhã reforçado depois; treino à noite pede jantar como pós-treino. Indique no "tipo" quando a refeição for pré ou pós-treino (ex.: "Lanche da tarde (pré-treino)").
 Depois, gere a lista de mercado para a semana inteira, somando quantidades e agrupando por categoria.
 Responda no formato:
 {"resumo": string, "dias": [{"dia": "Segunda"|"Terça"|"Quarta"|"Quinta"|"Sexta"|"Sábado"|"Domingo", "refeicoes": [{"tipo": string, "horario": string, "itens": [{"nome": string, "quantidade": string, "kcal": number}], "kcal": number, "livre": boolean}], "kcal": number, "proteina": number, "carbo": number, "gordura": number}], "listaMercado": [{"categoria": string, "item": string, "quantidade": string}], "dicas": [string]}`,
@@ -34,6 +35,7 @@ Regras:
 - Cada pessoa deve bater a própria meta diária de kcal e macros (tolerância de 5%), respeitando gostos, restrições, o que não abre mão, horários e número de refeições.
 - Inclua UMA refeição livre por semana, de preferência juntos (ex.: sábado à noite), com orientação para cada um. Encaixe álcool e doces com quantidade e momento certos, em vez de proibir.
 - Repita preparos para facilitar cozinhar em lote, mas varie o suficiente.
+- Use a "agendaTreinosDaSemana" de cada pessoa: nos dias de treino, coloque um pré-treino leve 60 a 90 min antes do horário (carboidrato de fácil digestão + um pouco de proteína) e uma refeição pós-treino com proteína e carboidrato; distribua mais carboidrato nos dias e horários de treino e um pouco menos nos dias de descanso, mantendo a média semanal da meta. Treino de manhã cedo pede café da manhã reforçado depois; treino à noite pede jantar como pós-treino. Indique no "tipo" quando a refeição for pré ou pós-treino (ex.: "Lanche da tarde (pré-treino)").
 - Use exatamente os nomes das pessoas como chaves em "porPessoa" e "totais".
 - A lista de mercado é da casa: SOME as quantidades de todas as pessoas na semana (ex.: Wesley 5 bananas + Julia 10 = 15 bananas), em unidades de compra (kg, g, unidades, pacotes, dúzias), e explique a soma em "detalhe".
 Responda no formato:

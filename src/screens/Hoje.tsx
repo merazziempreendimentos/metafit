@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { acoes, agoraHora, dadosDe, diaDe, hojeISO, useEstado } from '../lib/store'
-import { macros, metaAguaMl, metaCalorica, situacaoMedicao } from '../lib/calc'
+import { macros, metaAguaMl, metaCalorica, situacaoMedicao, treinosDeHoje } from '../lib/calc'
 import { contextoPerfil, pedirIA } from '../lib/ia'
 import type { Coach, Perfil, Refeicao } from '../lib/types'
 import { planoDaPessoa } from '../lib/cardapio'
@@ -34,7 +34,11 @@ export function pendencias(p: Perfil, e: ReturnType<typeof useEstado>) {
   const ultimoTreino = d.treinos.map((t) => t.data).sort().at(-1)
   const treinouHoje = ultimoTreino === hoje
   const semTreino = ultimoTreino ? diasEntre(ultimoTreino, hoje) : 99
-  if (treinouHoje || semTreino >= 2) lista.push({ texto: semTreino >= 2 && !treinouHoje ? `Treinar hoje (${semTreino > 30 ? 'nenhum treino registrado' : `${semTreino} dias sem treino`})` : 'Treino registrado', feito: treinouHoje })
+  const agendados = treinosDeHoje(p.treinos)
+  if (agendados.length) {
+    const nomes = agendados.map((a) => `${a.nome === 'Outro esporte' ? p.treinos?.outroEsporte || a.nome : a.nome}${a.cfg.horario ? ` às ${a.cfg.horario}` : ''}`).join(' e ')
+    lista.push({ texto: `Treino de hoje: ${nomes}`, feito: treinouHoje })
+  } else if (treinouHoje || semTreino >= 2) lista.push({ texto: semTreino >= 2 && !treinouHoje ? `Treinar hoje (${semTreino > 30 ? 'nenhum treino registrado' : `${semTreino} dias sem treino`})` : 'Treino registrado', feito: treinouHoje })
   const ultimaFoto = p.fotos.map((f) => f.data).sort().at(-1)
   if (!ultimaFoto || diasEntre(ultimaFoto, hoje) >= 14) lista.push({ texto: 'Tirar fotos de evolução (a cada 14 dias)', feito: false })
   if (!planoDaPessoa(e, p)) lista.push({ texto: 'Gerar o cardápio da semana', feito: false })

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { acoes, dadosDe, hojeISO, useEstado } from '../lib/store'
-import { esportesDe, gastoTreino, METS, treinosPorSemana } from '../lib/calc'
+import { esportesDe, gastoTreino, METS, treinosDeHoje, treinosPorSemana } from '../lib/calc'
 import type { Perfil, TreinoFeito } from '../lib/types'
 import { BotaoFoto, diasEntre, miniatura } from './comum'
 
@@ -11,7 +11,7 @@ export function Treinos({ perfil }: { perfil: Perfil }) {
   const d = dadosDe(e, perfil.id)
   const hoje = hojeISO()
   const cfgs = esportesDe(perfil.treinos)
-  const primeiro = perfil.treinos?.modalidades[0] ?? 'Musculação'
+  const primeiro = treinosDeHoje(perfil.treinos)[0]?.nome ?? perfil.treinos?.modalidades[0] ?? 'Musculação'
   const [mod, setModState] = useState(primeiro)
   const [min, setMin] = useState(String(cfgs[primeiro]?.minutos ?? 60))
   const [int, setInt] = useState<TreinoFeito['intensidade']>(cfgs[primeiro]?.intensidade ?? 'moderada')

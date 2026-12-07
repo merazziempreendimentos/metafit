@@ -1,4 +1,4 @@
-import { gastoTotal, gorduraMarinha, idade, imc, macros, metaAguaMl, metaCalorica } from './calc'
+import { agendaTreinos, gastoTotal, gorduraMarinha, idade, imc, macros, metaAguaMl, metaCalorica } from './calc'
 import { estadoAtual } from './store'
 import type { Perfil } from './types'
 
@@ -21,6 +21,7 @@ export function contextoPerfil(p: Perfil) {
     metas: p.metas,
     alimentacao: p.alimentacao,
     treinos: p.treinos,
+    agendaTreinosDaSemana: agendaTreinos(p.treinos, p.treinos?.outroEsporte),
     gastoDiarioKcal: gastoTotal(p),
     metaDiaria: { kcal: meta.kcal, ...macros(p, meta.kcal) },
     metaAguaMl: metaAguaMl(p),

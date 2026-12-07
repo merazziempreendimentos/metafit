@@ -40,7 +40,7 @@ export type Alimentacao = {
 }
 
 export type Intensidade = 'leve' | 'moderada' | 'intensa'
-export type ConfigEsporte = { vezesPorSemana: number; minutos: number; intensidade: Intensidade }
+export type ConfigEsporte = { vezesPorSemana: number; minutos: number; intensidade: Intensidade; dias?: string[]; horario?: string }
 
 export type Treinos = {
   esportes?: Record<string, ConfigEsporte>

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { acoes, estadoAtual, hojeISO } from '../lib/store'
 import { DICAS_FOTOS, DICAS_GERAIS, MEDIDAS } from '../lib/medidas'
-import { esportesDe, METS } from '../lib/calc'
+import { DIAS_SEMANA, esportesDe, METS } from '../lib/calc'
 import { CameraTimer } from './CameraTimer'
 import type { Alimentacao, FotoRegistro, Metas, Perfil, Treinos } from '../lib/types'
 
@@ -222,15 +222,23 @@ export function Onboarding({ inicial, aoTerminar }: { inicial?: Perfil; aoTermin
           {tr.modalidades.includes('Outro esporte') && (
             <label>Qual outro esporte?<input value={tr.outroEsporte ?? ''} onChange={(e) => setTr({ outroEsporte: e.target.value })} placeholder="Ex.: Muay Thai, Vôlei" /></label>
           )}
-          {tr.modalidades.length > 0 && <p className="nota">Para cada esporte, diga quantas vezes por semana, quanto tempo e a intensidade.</p>}
+          {tr.modalidades.length > 0 && <p className="nota">Para cada esporte, marque os dias, o horário, quanto tempo dura e a intensidade. Isso ajusta o cardápio (pré e pós-treino, mais energia nos dias de treino).</p>}
           {tr.modalidades.map((m) => {
             const cfg = esportes[m] ?? { vezesPorSemana: 2, minutos: 60, intensidade: 'moderada' as const }
             const setCfg = (c: Partial<typeof cfg>) => setTr({ esportes: { ...esportes, [m]: { ...cfg, ...c } } })
             return (
               <div key={m} className="cartao">
                 <h3>{m === 'Outro esporte' ? tr.outroEsporte || m : m}</h3>
+                <label>Dias</label>
+                <div className="opcoes dias-semana">
+                  {DIAS_SEMANA.map((d) => {
+                    const dias = cfg.dias ?? []
+                    const sel = dias.includes(d)
+                    return <button key={d} className={sel ? 'sel' : ''} onClick={() => { const nd = sel ? dias.filter((x) => x !== d) : DIAS_SEMANA.filter((x) => dias.includes(x) || x === d); setCfg({ dias: nd, vezesPorSemana: nd.length }) }}>{d}</button>
+                  })}
+                </div>
                 <div className="linha">
-                  <label>Vezes/semana<input inputMode="numeric" value={cfg.vezesPorSemana} onChange={(e) => setCfg({ vezesPorSemana: num(e.target.value) })} /></label>
+                  <label>Horário<input type="time" value={cfg.horario ?? ''} onChange={(e) => setCfg({ horario: e.target.value })} /></label>
                   <label>Minutos<input inputMode="numeric" value={cfg.minutos} onChange={(e) => setCfg({ minutos: num(e.target.value) })} /></label>
                 </div>
                 <div className="opcoes">
