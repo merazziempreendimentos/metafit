@@ -1,5 +1,8 @@
 import { getStore } from '@netlify/blobs'
-import webpush from 'web-push'
+import * as wp from 'web-push'
+
+// web-push é CommonJS: no Node ESM o objeto vem em .default.
+const webpush = ((wp as unknown as { default?: typeof wp }).default ?? wp) as typeof wp
 
 /** Chaves VAPID das notificações: geradas no próprio servidor na primeira vez e guardadas no Blobs. */
 export async function chavesVapid(): Promise<{ publicKey: string; privateKey: string }> {
@@ -11,7 +14,7 @@ export async function chavesVapid(): Promise<{ publicKey: string; privateKey: st
   return novas
 }
 
-export type Assinatura = { pessoaId: string; subscription: webpush.PushSubscription; criadaEm: number }
+export type Assinatura = { pessoaId: string; subscription: wp.PushSubscription; criadaEm: number }
 
 export async function enviarPush(a: Assinatura, titulo: string, corpo: string, url = '/'): Promise<'ok' | 'expirada' | 'erro'> {
   const { publicKey, privateKey } = await chavesVapid()
