@@ -13,8 +13,8 @@ export default defineConfig({
         short_name: 'MetaFit',
         description: 'Nutrição, treinos e metas do casal',
         lang: 'pt-BR',
-        theme_color: '#16a34a',
-        background_color: '#f8fafc',
+        theme_color: '#262626',
+        background_color: '#262626',
         display: 'standalone',
         start_url: '/',
         icons: [
