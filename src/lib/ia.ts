@@ -28,14 +28,13 @@ export function contextoPerfil(p: Perfil) {
   }
 }
 
-const SEMPRE_LONGO: AcaoIA[] = ['restaurante', 'relatorio', 'trocarRefeicao', 'coach']
-
 export async function pedirIA<T>(acao: AcaoIA, contexto: unknown, opcoes: { imagens?: string[]; texto?: string; longo?: boolean } = {}): Promise<T> {
   const codigo = estadoAtual().codigoIA
   if (!codigo) throw new ErroIA('Configure a IA primeiro em Perfil → Configurar IA.')
-  // Pedidos só de texto e mais pesados vão direto pela fila (sem limite de 30 s).
-  const semImagem = !opcoes.imagens?.length
-  if (opcoes.longo || (semImagem && SEMPRE_LONGO.includes(acao))) return pedirIALongo<T>(codigo, acao, contexto, opcoes)
+  // Tudo vai pela fila (sem o limite de 30 s das funções normais), desde que o
+  // pedido caiba no limite de ~250 KB dela. Só pedidos maiores usam /api/ia direto.
+  const cabeNaFila = JSON.stringify({ contexto, ...opcoes }).length < 240_000
+  if (opcoes.longo || cabeNaFila) return pedirIALongo<T>(codigo, acao, contexto, opcoes)
   let resp: Response
   try {
     resp = await fetch('/api/ia', {
@@ -47,8 +46,8 @@ export async function pedirIA<T>(acao: AcaoIA, contexto: unknown, opcoes: { imag
     throw new ErroIA('Sem conexão com a internet.')
   }
   // A IA demorou mais de 30 s: tenta de novo pela fila, se o pedido couber (limite ~250 KB).
-  if ((resp.status === 502 || resp.status === 504) && JSON.stringify({ contexto, ...opcoes }).length < 240_000) {
-    return pedirIALongo<T>(codigo, acao, contexto, opcoes)
+  if (resp.status === 502 || resp.status === 504) {
+    throw new ErroIA('A IA demorou demais para responder. Tente de novo, de preferência com uma foto só.')
   }
   const json = await resp.json().catch(() => ({}))
   if (!resp.ok || json.erro) {
@@ -72,7 +71,7 @@ async function pedirIALongo<T>(codigo: string, acao: AcaoIA, contexto: unknown, 
     throw e instanceof ErroIA ? e : new ErroIA('Sem conexão com a internet.')
   }
   const limite = Date.now() + 8 * 60 * 1000
-  await espera(8000)
+  await espera(3000)
   while (Date.now() < limite) {
     try {
       const r = await fetch(`/api/ia-status?id=${id}`, { headers: cab, cache: 'no-store' })
@@ -82,7 +81,7 @@ async function pedirIALongo<T>(codigo: string, acao: AcaoIA, contexto: unknown, 
     } catch (e) {
       if (e instanceof ErroIA) throw e
     }
-    await espera(4000)
+    await espera(2500)
   }
   throw new ErroIA('A IA demorou demais para responder. Tente de novo em alguns minutos.')
 }
