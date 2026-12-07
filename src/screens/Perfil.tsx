@@ -4,7 +4,8 @@ import { gastoTotal, gorduraMarinha, idade, imc, macros, metaAguaMl, metaCaloric
 import { contextoPerfil, pedirIA } from '../lib/ia'
 import { DICAS_FOTOS, DICAS_GERAIS, MEDIDAS } from '../lib/medidas'
 import type { AvaliacaoCorpo, FotoRegistro, Medidas, Perfil as TPerfil } from '../lib/types'
-import { BotaoFoto, Carregando, Erro, useIA } from './comum'
+import { Carregando, Erro, useIA } from './comum'
+import { CameraTimer } from './CameraTimer'
 
 export function Perfil({ perfil, aoEditar }: { perfil: TPerfil; aoEditar: () => void }) {
   const e = useEstado()
@@ -20,6 +21,7 @@ export function Perfil({ perfil, aoEditar }: { perfil: TPerfil; aoEditar: () => 
   const ultimasFotos = perfil.fotos.at(-1)
   const hoje = hojeISO()
   const med = situacaoMedicao(perfil, hoje)
+  const [camera, setCamera] = useState<'frente' | 'lado' | 'costas'>()
   const [novoPeso, setNovoPeso] = useState('')
   const [novasMedidas, setNovasMedidas] = useState<Medidas>({})
   const historico = [...(perfil.historicoMedidas ?? [])].sort((a, b) => b.data.localeCompare(a.data))
@@ -102,11 +104,11 @@ export function Perfil({ perfil, aoEditar }: { perfil: TPerfil; aoEditar: () => 
 
       <div className="cartao">
         <h3>📷 Fotos de evolução e gordura corporal</h3>
-        <p className="nota">{ultimasFotos ? `Últimas fotos: ${new Date(ultimasFotos.data + 'T12:00').toLocaleDateString('pt-BR')}. ` : ''}Repita a cada 14 dias.</p>
+        <p className="nota">Toque em cada pose para abrir a câmera com temporizador: apoie o celular, escolha os segundos e se posicione. {ultimasFotos ? `Últimas fotos: ${new Date(ultimasFotos.data + 'T12:00').toLocaleDateString('pt-BR')}. ` : ''}Repita a cada 14 dias.</p>
         <details><summary>Como tirar as fotos</summary><ul>{DICAS_FOTOS.map((x) => <li key={x}>{x}</li>)}</ul></details>
         <div className="fotos">
           {(['frente', 'lado', 'costas'] as const).map((l) => (
-            <BotaoFoto key={l} className="foto" max={900} rotulo={fotos[l] ? <img src={fotos[l]} alt={l} /> : <span>📷 {l}</span>} aoEscolher={(u) => setFotos((f) => ({ ...f, [l]: u }))} />
+            <button key={l} className="foto" onClick={() => setCamera(l)}>{fotos[l] ? <img src={fotos[l]} alt={l} /> : <span>📷 {l}</span>}</button>
           ))}
         </div>
         <button disabled={!fotos.frente || ia.carregando} onClick={avaliar}>{ia.carregando ? 'Analisando…' : 'Salvar fotos e estimar gordura'}</button>
@@ -122,6 +124,7 @@ export function Perfil({ perfil, aoEditar }: { perfil: TPerfil; aoEditar: () => 
         )}
       </div>
       {ia.carregando && <Carregando texto="A IA está analisando suas fotos…" />}
+      {camera && <CameraTimer pose={camera} aoFechar={() => setCamera(undefined)} aoCapturar={(u) => { setFotos((f) => ({ ...f, [camera]: u })); setCamera(undefined) }} />}
 
       <div className="cartao">
         <h3>🔑 Configurar IA</h3>

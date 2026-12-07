@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { acoes, hojeISO, reduzirFoto } from '../lib/store'
+import { acoes, hojeISO } from '../lib/store'
 import { DICAS_FOTOS, DICAS_GERAIS, MEDIDAS } from '../lib/medidas'
 import { METS } from '../lib/calc'
+import { CameraTimer } from './CameraTimer'
 import type { Alimentacao, FotoRegistro, Metas, Perfil, Treinos } from '../lib/types'
 
 const PASSOS = ['Você', 'Medidas', 'Fotos', 'Metas', 'Alimentação', 'Treinos'] as const
@@ -48,6 +49,7 @@ export function Onboarding({ inicial, aoTerminar }: { inicial?: Perfil; aoTermin
   const [p, setP] = useState<Perfil>(inicial ?? novoPerfil())
   const [passo, setPasso] = useState(0)
   const [foto, setFoto] = useState<FotoRegistro>(p.fotos.at(-1) ?? { data: hojeISO() })
+  const [camera, setCamera] = useState<'frente' | 'lado' | 'costas'>()
   const metas: Metas = p.metas ?? { objetivo: 'emagrecer', focoCorpo: [] }
   const alim = p.alimentacao ?? alimentacaoPadrao
   const tr = p.treinos ?? treinosPadrao
@@ -72,12 +74,6 @@ export function Onboarding({ inicial, aoTerminar }: { inicial?: Perfil; aoTermin
     const historicoMedidas = p.historicoMedidas?.length ? p.historicoMedidas : [{ data: hojeISO(), pesoKg: p.pesoKg, medidas: p.medidas }]
     acoes.salvarPerfil({ ...p, metas, alimentacao: alim, treinos: tr, fotos, historicoMedidas, onboardingCompleto: true })
     aoTerminar()
-  }
-
-  async function escolherFoto(lado: 'frente' | 'lado' | 'costas', f?: File) {
-    if (!f) return
-    const url = await reduzirFoto(f)
-    setFoto((x) => ({ ...x, [lado]: url }))
   }
 
   const alterna = (lista: string[], item: string) => (lista.includes(item) ? lista.filter((x) => x !== item) : [...lista, item])
@@ -138,13 +134,13 @@ export function Onboarding({ inicial, aoTerminar }: { inicial?: Perfil; aoTermin
           <ul className="cartao">{DICAS_FOTOS.map((d) => <li key={d}>{d}</li>)}</ul>
           <div className="fotos">
             {(['frente', 'lado', 'costas'] as const).map((l) => (
-              <label key={l} className="foto">
+              <button key={l} className="foto" onClick={() => setCamera(l)}>
                 {foto[l] ? <img src={foto[l]} alt={l} /> : <span>📷 {l}</span>}
-                <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => escolherFoto(l, e.target.files?.[0])} />
-              </label>
+              </button>
             ))}
           </div>
-          <p className="nota">As fotos ficam só no seu celular por enquanto. A estimativa de gordura corporal por IA entra quando ligarmos a chave da Gemini API.</p>
+          <p className="nota">Toque em cada pose para abrir a câmera com temporizador. Depois, em Perfil, a IA estima seu percentual de gordura pelas fotos.</p>
+          {camera && <CameraTimer pose={camera} aoFechar={() => setCamera(undefined)} aoCapturar={(u) => { setFoto((x) => ({ ...x, [camera]: u })); setCamera(undefined) }} />}
         </section>
       )}
 
