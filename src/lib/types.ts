@@ -154,7 +154,10 @@ export type DadosPessoa = {
   compras: Compra[]
   avaliacoes: AvaliacaoCorpo[]
   coach?: Coach
+  relatorios?: Record<string, RelatorioIA> // por mês (AAAA-MM)
 }
+
+export type RelatorioIA = { titulo: string; resumo: string; destaques: string[]; melhorar: string[]; metasProximoMes: string[]; mensagemCasal: string }
 
 export type Estado = {
   perfis: Perfil[]
@@ -181,6 +184,12 @@ export type CardapioCasa = {
   dias: DiaCasa[]
   listaMercado: (ItemMercado & { detalhe?: string })[]
   dicas: string[]
+  receitas?: Receitas
+}
+
+export type Receitas = {
+  marmitas: { nome: string; quando: string; rendimento: string; ingredientes: string[]; passos: string[]; armazenamento: string }[]
+  receitas: { prato: string; tempo: string; ingredientes: string[]; passos: string[]; dica: string }[]
 }
 
 /** O que cada celular manda para a casa (sem fotos, que ficam só no aparelho). */

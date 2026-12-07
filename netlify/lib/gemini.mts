@@ -3,7 +3,7 @@
  * (variável GEMINI_API_KEY no Netlify) e nunca vai para o celular nem para o repositório.
  */
 
-export type Acao = 'prato' | 'cardapio' | 'cardapioCasa' | 'nota' | 'corpo' | 'coach'
+export type Acao = 'prato' | 'cardapio' | 'cardapioCasa' | 'nota' | 'corpo' | 'coach' | 'trocarRefeicao' | 'receitas' | 'restaurante' | 'relatorio'
 
 export const SISTEMA = `Você é o assistente do app MetaFit: nutricionista esportivo e personal trainer brasileiro, experiente, prático e acolhedor, mas que cobra com firmeza quando precisa.
 Regras:
@@ -40,6 +40,26 @@ Regras:
 - A lista de mercado é da casa: SOME as quantidades de todas as pessoas na semana (ex.: Wesley 5 bananas + Julia 10 = 15 bananas), em unidades de compra (kg, g, unidades, pacotes, dúzias), e explique a soma em "detalhe".
 Responda no formato:
 {"resumo": string, "dias": [{"dia": "Segunda"|"Terça"|"Quarta"|"Quinta"|"Sexta"|"Sábado"|"Domingo", "refeicoes": [{"tipo": string, "horario": string, "juntos": boolean, "livre": boolean, "porPessoa": {"<nome>": {"itens": [{"nome": string, "quantidade": string, "kcal": number}], "kcal": number}}}], "totais": {"<nome>": {"kcal": number, "proteina": number, "carbo": number, "gordura": number}}}], "listaMercado": [{"categoria": string, "item": string, "quantidade": string, "detalhe": string}], "dicas": [string]}`,
+
+  trocarRefeicao: `Troque UMA refeição do cardápio da casa por outra equivalente (mesmas calorias e macros por pessoa, tolerância de 5%), respeitando o motivo da troca, gostos e restrições.
+Se a refeição original era "juntos", a nova também deve ser o mesmo prato para todos, mudando só as quantidades. Mantenha o tipo e o horário.
+Responda no formato:
+{"tipo": string, "horario": string, "juntos": boolean, "livre": boolean, "porPessoa": {"<nome>": {"itens": [{"nome": string, "quantidade": string, "kcal": number}], "kcal": number}}, "comprarExtra": [string] (itens que provavelmente não estão na lista de mercado)}`,
+
+  receitas: `Com base no cardápio da semana da casa, escreva:
+1) "marmitas": um plano de preparo em lote para o domingo (e, se precisar, quarta), agrupando o que dá para cozinhar junto (proteínas, carboidratos, legumes), com rendimento total em gramas, como dividir entre as pessoas, como armazenar e por quantos dias dura na geladeira/freezer.
+2) "receitas": o modo de preparo de cada prato principal do cardápio (sem repetir pratos iguais), simples e caseiro, com ingredientes para a casa toda.
+Responda no formato:
+{"marmitas": [{"nome": string, "quando": string, "rendimento": string, "ingredientes": [string], "passos": [string], "armazenamento": string}], "receitas": [{"prato": string, "tempo": string, "ingredientes": [string], "passos": [string], "dica": string}]}`,
+
+  restaurante: `A pessoa vai comer fora (restaurante, lanchonete ou delivery). Com o nome/tipo do lugar, a refeição e, se houver, a foto do cardápio, sugira as melhores opções para o plano dela, considerando o que já comeu hoje e quanto ainda tem de calorias.
+Responda no formato:
+{"sugestoes": [{"prato": string, "porque": string, "kcalEstimada": number, "ajustes": string (ex.: pedir molho à parte, trocar fritas por salada)}], "evitar": [string], "bebida": string, "restoDoDia": string (como ajustar as próximas refeições), "dica": string}`,
+
+  relatorio: `Escreva o relatório do mês da pessoa com base nos números enviados (score de dedicação de 0 a 100, refeições registradas e dentro do plano, treinos por esporte, água, evolução de peso e medidas, comparação com o par, se houver).
+Seja honesto e motivador: comemore o que foi bem, aponte com clareza o que puxou o score para baixo e proponha 3 metas concretas para o próximo mês.
+Responda no formato:
+{"titulo": string, "resumo": string, "destaques": [string], "melhorar": [string], "metasProximoMes": [string], "mensagemCasal": string (se houver par; senão string vazia)}`,
 
   nota: `Leia a foto da nota fiscal (cupom/NFC-e) de supermercado. Extraia os itens comprados.
 Compare com a lista de mercado enviada: o que foi comprado, o que faltou e o que foi comprado fora da lista.
@@ -100,7 +120,7 @@ export async function executarIA(pedido: Pedido): Promise<Resposta> {
   const corpoGemini = JSON.stringify({
     system_instruction: { parts: [{ text: SISTEMA }] },
     contents: [{ role: 'user', parts: partes }],
-    generationConfig: { responseMimeType: 'application/json', temperature: acao === 'cardapio' ? 0.7 : 0.3 },
+    generationConfig: { responseMimeType: 'application/json', temperature: ['cardapio', 'cardapioCasa', 'receitas', 'trocarRefeicao'].includes(acao) ? 0.7 : 0.3 },
   })
   const chamar = (m: string) =>
     fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {

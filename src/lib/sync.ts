@@ -1,5 +1,5 @@
 import { acoes, aoMudarLocal, dadosDe, estadoAtual } from './store'
-import type { CardapioCasa, PessoaSync } from './types'
+import type { CardapioCasa, PessoaSync, TreinoFeito } from './types'
 
 /**
  * Sincroniza os perfis e o cardápio da casa entre os celulares do casal, usando o
@@ -39,8 +39,15 @@ export async function sincronizar() {
   try {
     const r = await fetch('/api/casa', { headers: cab, cache: 'no-store' })
     if (!r.ok) return
-    const remoto = (await r.json()) as { pessoas: PessoaSync[]; cardapio?: CardapioCasa }
+    const remoto = (await r.json()) as { pessoas: PessoaSync[]; cardapio?: CardapioCasa; externos?: { pessoaId: string; treino: TreinoFeito }[] }
     acoes.aplicarRemoto(remoto.pessoas ?? [], remoto.cardapio ?? undefined)
+    // Treinos que chegaram do Apple Watch (Atalho do iPhone).
+    for (const x of remoto.externos ?? []) {
+      const atual = dadosDe(estadoAtual(), x.pessoaId)
+      if (estadoAtual().perfis.some((p) => p.id === x.pessoaId) && !atual.treinos.some((t) => t.id === x.treino.id)) {
+        acoes.atualizarDados(x.pessoaId, (d) => ({ ...d, treinos: [...d.treinos, x.treino] }))
+      }
+    }
 
     const e = estadoAtual()
     const noServidor = new Map((remoto.pessoas ?? []).map((p) => [p.id, p.atualizadoEm]))

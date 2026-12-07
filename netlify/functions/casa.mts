@@ -18,7 +18,9 @@ export default async (req: Request) => {
     const { blobs } = await store.list({ prefix: 'pessoa/' })
     const pessoas = (await Promise.all(blobs.map((b) => store.get(b.key, { type: 'json' })))).filter(Boolean)
     const cardapio = await store.get('cardapio', { type: 'json' })
-    return Response.json({ pessoas, cardapio }, { headers: { 'cache-control': 'no-store' } })
+    const ext = await store.list({ prefix: 'externo/' })
+    const externos = (await Promise.all(ext.blobs.map((b) => store.get(b.key, { type: 'json' })))).filter(Boolean)
+    return Response.json({ pessoas, cardapio, externos }, { headers: { 'cache-control': 'no-store' } })
   }
 
   let corpo: { pessoa?: { id?: string; atualizadoEm?: number }; cardapio?: { atualizadoEm?: number } }

@@ -64,6 +64,18 @@ export function Hoje({ perfil, irParaPerfil }: { perfil: Perfil; irParaPerfil: (
   const [resultado, setResultado] = useState<RespostaPrato>()
   const ia = useIA()
   const iaCoach = useIA()
+  const iaFora = useIA()
+  const [lugar, setLugar] = useState('')
+  const [fotoMenu, setFotoMenu] = useState<string>()
+  const [fora, setFora] = useState<{ sugestoes: { prato: string; porque: string; kcalEstimada: number; ajustes: string }[]; evitar: string[]; bebida: string; restoDoDia: string; dica: string }>()
+
+  async function comerFora() {
+    const r = await iaFora.rodar(() => pedirIA<NonNullable<typeof fora>>('restaurante', {
+      pessoa: contextoPerfil(perfil), lugar, refeicao: tipo, horario: agoraHora(),
+      jaComeuHoje: refeicoes.map((x) => ({ tipo: x.tipo, descricao: x.descricao, kcal: x.kcal })), consumidoHoje: soma, kcalRestantes: meta.kcal - soma.kcal,
+    }, { imagens: fotoMenu ? [fotoMenu] : [], texto: lugar }))
+    if (r) setFora(r)
+  }
 
   async function analisar() {
     const r = await ia.rodar(() =>
@@ -153,6 +165,25 @@ export function Hoje({ perfil, irParaPerfil }: { perfil: Perfil; irParaPerfil: (
           </div>
         )}
       </div>
+
+      <details className="cartao">
+        <summary><b>🍽️ Vou comer fora</b></summary>
+        <p className="nota">Diga onde vai comer (e, se puder, fotografe o cardápio). A IA indica o que pedir para não sair do plano.</p>
+        <input placeholder="Ex.: churrascaria, Outback, japonês, iFood de hambúrguer" value={lugar} onChange={(ev) => setLugar(ev.target.value)} />
+        {fotoMenu && <img className="foto-prato" src={fotoMenu} alt="cardápio" />}
+        <div className="opcoes"><BotaoFoto max={1400} rotulo={fotoMenu ? 'Trocar foto do cardápio' : '📷 Foto do cardápio (opcional)'} aoEscolher={setFotoMenu} /></div>
+        <button disabled={!lugar || iaFora.carregando} onClick={comerFora}>{iaFora.carregando ? 'Pensando…' : 'O que eu peço?'}</button>
+        <Erro texto={iaFora.erro} />
+        {fora && (
+          <div className="resultado">
+            {fora.sugestoes.map((x) => <div key={x.prato} className="sugestao"><b>{x.prato}</b> <span className="nota">~{x.kcalEstimada} kcal</span><p>{x.porque}</p>{x.ajustes && <p className="nota">✂️ {x.ajustes}</p>}</div>)}
+            {fora.evitar.length > 0 && <><h4>Evite</h4><ul>{fora.evitar.map((x) => <li key={x}>{x}</li>)}</ul></>}
+            {fora.bebida && <p>🥤 {fora.bebida}</p>}
+            <p className="dica-box">🧭 <b>Resto do dia:</b> {fora.restoDoDia}</p>
+            {fora.dica && <p className="nota">💡 {fora.dica}</p>}
+          </div>
+        )}
+      </details>
 
       <div className="cartao">
         <h3>💧 Água</h3>

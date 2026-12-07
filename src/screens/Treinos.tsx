@@ -39,7 +39,7 @@ export function Treinos({ perfil }: { perfil: Perfil }) {
       return acc
     }, {}),
   ).sort((a, b) => b[1].vezes - a[1].vezes)
-  const nomeMes = (m: string) => new Date(m + '-15T12:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
+  const nomeMes = (m: string) => new Date(m + '-15T12:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }).replace(/^./, (c) => c.toUpperCase())
   const semana = d.treinos.filter((t) => diasEntre(t.data, hoje) < 7)
   const meta = treinosPorSemana(perfil.treinos) || 3
 
@@ -94,6 +94,19 @@ export function Treinos({ perfil }: { perfil: Perfil }) {
           </>
         )}
       </div>
+
+      <details className="cartao">
+        <summary><b>⌚ Enviar treinos do Apple Watch automaticamente</b></summary>
+        <p className="nota">Configure uma vez no iPhone que está pareado com o relógio. Depois, ao terminar um treino no Apple Watch, ele aparece aqui sozinho.</p>
+        <ol className="passos-lista">
+          <li>Abra o app <b>Atalhos</b> → aba <b>Automação</b> → <b>+</b> → <b>Treino do Apple Watch</b> → marque <b>Termina</b> → <b>Executar Imediatamente</b>.</li>
+          <li>Adicione a ação <b>Encontrar Amostras de Saúde</b>: tipo <b>Treinos</b>, ordenar por <b>Data de Início</b> (mais recente primeiro), limite <b>1</b>.</li>
+          <li>Adicione <b>Obter Detalhes das Amostras de Saúde</b> três vezes, para pegar <b>Tipo</b>, <b>Duração</b> (em minutos) e <b>Energia Ativa</b>.</li>
+          <li>Adicione <b>Obter Conteúdo do URL</b>: URL <code>{location.origin}/api/treino-externo?codigo=SEU_CODIGO</code> (troque pelo código da casa), Método <b>POST</b>, Corpo <b>JSON</b> com os campos: <code>pessoa</code> = {perfil.nome.split(' ')[0]}, <code>esporte</code> = Tipo, <code>minutos</code> = Duração, <code>kcal</code> = Energia Ativa.</li>
+          <li>Salve e faça um treino curto de teste no relógio.</li>
+        </ol>
+        <p className="nota">Os nomes das ações podem variar um pouco conforme a versão do iOS. Se não achar algum, me avise.</p>
+      </details>
 
       {d.treinos.length > 0 && (
         <div className="cartao">

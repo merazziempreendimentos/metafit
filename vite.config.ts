@@ -8,6 +8,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
+      workbox: { importScripts: ['push-sw.js'], navigateFallbackDenylist: [/^\/api\//] },
       manifest: {
         name: 'MetaFit',
         short_name: 'MetaFit',

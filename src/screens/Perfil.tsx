@@ -6,6 +6,7 @@ import { DICAS_FOTOS, DICAS_GERAIS, MEDIDAS } from '../lib/medidas'
 import type { AvaliacaoCorpo, FotoRegistro, Medidas, Perfil as TPerfil } from '../lib/types'
 import { Carregando, Erro, useIA } from './comum'
 import { CameraTimer } from './CameraTimer'
+import { ativarNotificacoes, permissaoAtual, suporteNotificacoes } from '../lib/notificacoes'
 
 export function Perfil({ perfil, aoEditar }: { perfil: TPerfil; aoEditar: () => void }) {
   const e = useEstado()
@@ -22,6 +23,9 @@ export function Perfil({ perfil, aoEditar }: { perfil: TPerfil; aoEditar: () => 
   const hoje = hojeISO()
   const med = situacaoMedicao(perfil, hoje)
   const [camera, setCamera] = useState<'frente' | 'lado' | 'costas'>()
+  const [notif, setNotif] = useState<string>()
+  const [notifErro, setNotifErro] = useState<string>()
+  const suporte = suporteNotificacoes()
   const [novoPeso, setNovoPeso] = useState('')
   const [novasMedidas, setNovasMedidas] = useState<Medidas>({})
   const historico = [...(perfil.historicoMedidas ?? [])].sort((a, b) => b.data.localeCompare(a.data))
@@ -125,6 +129,20 @@ export function Perfil({ perfil, aoEditar }: { perfil: TPerfil; aoEditar: () => 
       </div>
       {ia.carregando && <Carregando texto="A IA está analisando suas fotos…" />}
       {camera && <CameraTimer pose={camera} aoFechar={() => setCamera(undefined)} aoCapturar={(u) => { setFotos((f) => ({ ...f, [camera]: u })); setCamera(undefined) }} />}
+
+      <div className="cartao">
+        <h3>🔔 Lembretes no celular</h3>
+        <p className="nota">Água a cada 2 horas (se estiver atrasado), foto das refeições nos horários do cardápio, pré-treino 90 min antes e registro depois do treino, peso, medidas e fotos a cada 14 dias, e um resumo às 21h30.</p>
+        {!suporte.ok ? <p className="aviso">{suporte.motivo}</p> : (
+          <>
+            <button onClick={async () => { setNotif(undefined); setNotifErro(undefined); try { setNotif(await ativarNotificacoes(perfil.id)) } catch (e) { setNotifErro((e as Error).message) } }}>
+              {permissaoAtual() === 'granted' ? `Reativar lembretes de ${perfil.nome.split(' ')[0]} neste celular` : `Ativar lembretes de ${perfil.nome.split(' ')[0]} neste celular`}
+            </button>
+            {notif && <p>✅ {notif}</p>}
+            <Erro texto={notifErro} />
+          </>
+        )}
+      </div>
 
       <div className="cartao">
         <h3>🔑 Código da casa e IA</h3>

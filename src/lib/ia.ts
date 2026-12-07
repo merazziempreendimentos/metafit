@@ -2,7 +2,7 @@ import { agendaTreinos, gastoTotal, gorduraMarinha, idade, imc, macros, metaAgua
 import { estadoAtual } from './store'
 import type { Perfil } from './types'
 
-export type AcaoIA = 'prato' | 'cardapio' | 'cardapioCasa' | 'nota' | 'corpo' | 'coach'
+export type AcaoIA = 'prato' | 'cardapio' | 'cardapioCasa' | 'nota' | 'corpo' | 'coach' | 'trocarRefeicao' | 'receitas' | 'restaurante' | 'relatorio'
 
 export class ErroIA extends Error {}
 

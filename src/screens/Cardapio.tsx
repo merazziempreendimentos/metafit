@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { acoes, dadosDe, hojeISO, useEstado } from '../lib/store'
 import { contextoPerfil, pedirIA } from '../lib/ia'
 import { nomesUnicos } from '../lib/cardapio'
-import type { CardapioCasa, Perfil } from '../lib/types'
+import type { CardapioCasa, Perfil, Receitas, RefeicaoCasa } from '../lib/types'
 import { Carregando, Erro, useIA } from './comum'
 
 const hojeIdx = () => (new Date().getDay() + 6) % 7
@@ -18,7 +18,40 @@ export function Cardapio({ perfil }: { perfil: Perfil }) {
   const [incluidos, setIncluidos] = useState<string[]>(c?.pessoas.map((x) => x.id).filter((id) => nomes[id]) ?? prontos.map((p) => p.id))
   const [juntos, setJuntos] = useState<string[]>(c?.refeicoesJuntos ?? ['Almoço', 'Jantar'])
   const [verTodos, setVerTodos] = useState(false)
+  const [trocando, setTrocando] = useState<{ idx: number; motivo: string }>()
+  const [aviso, setAviso] = useState<string>()
   const ia = useIA()
+  const iaTroca = useIA()
+  const iaRec = useIA()
+
+  function contextoDe(nomesNaRefeicao: string[]) {
+    return prontos.filter((p) => nomesNaRefeicao.includes(nomes[p.id])).map((p) => ({ ...contextoPerfil(p), nome: nomes[p.id] }))
+  }
+
+  async function trocar(idx: number, motivo: string) {
+    if (!c) return
+    const ref = c.dias[dia].refeicoes[idx]
+    const r = await iaTroca.rodar(() => pedirIA<RefeicaoCasa & { comprarExtra?: string[] }>('trocarRefeicao', {
+      pessoas: contextoDe(Object.keys(ref.porPessoa)), dia: c.dias[dia].dia, refeicaoAtual: ref,
+      listaMercado: c.listaMercado.map((i) => i.item),
+    }, { texto: motivo || 'Quero outra opção' }))
+    if (!r) return
+    const { comprarExtra, ...nova } = r
+    const dias = c.dias.map((d, i) => (i === dia ? { ...d, refeicoes: d.refeicoes.map((x, j) => (j === idx ? { ...nova, tipo: ref.tipo, horario: ref.horario } : x)) } : d))
+    const extras = (comprarExtra ?? []).filter((x) => !c.listaMercado.some((i) => i.item.toLowerCase() === x.toLowerCase()))
+    acoes.salvarCardapioCasa({ ...c, dias, listaMercado: [...c.listaMercado, ...extras.map((x) => ({ categoria: 'Extras (trocas)', item: x, quantidade: '' }))] })
+    setTrocando(undefined)
+    setAviso(extras.length ? `Refeição trocada. Adicionei à lista de mercado: ${extras.join(', ')}.` : 'Refeição trocada.')
+  }
+
+  async function gerarReceitas() {
+    if (!c) return
+    const r = await iaRec.rodar(() => pedirIA<Receitas>('receitas', {
+      pessoas: c.pessoas.map((x) => x.nome),
+      cardapio: c.dias.map((d) => ({ dia: d.dia, refeicoes: d.refeicoes.map((x) => ({ tipo: x.tipo, juntos: x.juntos, porPessoa: Object.fromEntries(Object.entries(x.porPessoa).map(([n, v]) => [n, v.itens.map((i) => `${i.nome} ${i.quantidade}`)])) })) })),
+    }, { longo: true }))
+    if (r) acoes.salvarCardapioCasa({ ...c, receitas: r })
+  }
   const eu = c?.pessoas.find((x) => x.id === perfil.id)?.nome
   const alterna = (l: string[], x: string) => (l.includes(x) ? l.filter((y) => y !== x) : [...l, x])
 
@@ -59,7 +92,8 @@ export function Cardapio({ perfil }: { perfil: Perfil }) {
             <p className="nota">{eu && atual.totais[eu] ? `${eu}: ${atual.totais[eu].kcal} kcal · P ${atual.totais[eu].proteina} g · C ${atual.totais[eu].carbo} g · G ${atual.totais[eu].gordura} g` : ''}</p>
             {outros.length > 0 && <label className="check pequeno-check"><input type="checkbox" checked={verTodos} onChange={(ev) => setVerTodos(ev.target.checked)} /> Ver de todos</label>}
           </div>
-          {atual.refeicoes.map((r) => {
+          {aviso && <p className="dica-box">{aviso}</p>}
+          {atual.refeicoes.map((r, idx) => {
             const quem = verTodos || !eu ? Object.keys(r.porPessoa) : Object.keys(r.porPessoa).filter((n) => n === eu)
             if (!quem.length) return null
             return (
@@ -73,9 +107,46 @@ export function Cardapio({ perfil }: { perfil: Perfil }) {
                     {quem.length === 1 && n === eu && <p className="nota">{r.porPessoa[n].kcal} kcal</p>}
                   </div>
                 ))}
+                {trocando?.idx === idx ? (
+                  <div className="troca">
+                    <input placeholder="Por quê? (ex.: sem frango hoje, algo mais rápido)" value={trocando.motivo} onChange={(ev) => setTrocando({ idx, motivo: ev.target.value })} />
+                    <div className="linha"><button className="sec" onClick={() => setTrocando(undefined)}>Cancelar</button><button disabled={iaTroca.carregando} onClick={() => trocar(idx, trocando.motivo)}>{iaTroca.carregando ? 'Trocando…' : 'Trocar'}</button></div>
+                    <Erro texto={iaTroca.erro} />
+                  </div>
+                ) : <button className="sec pequeno" onClick={() => { setAviso(undefined); setTrocando({ idx, motivo: '' }) }}>🔄 Não quero isso hoje</button>}
               </div>
             )
           })}
+          <div className="cartao">
+            <h3>📖 Receitas e marmitas</h3>
+            {!c.receitas ? (
+              <>
+                <p className="nota">Modo de preparo dos pratos da semana e um plano para cozinhar em lote no domingo.</p>
+                <button disabled={iaRec.carregando} onClick={gerarReceitas}>{iaRec.carregando ? 'Escrevendo receitas…' : 'Gerar receitas e plano de marmitas'}</button>
+              </>
+            ) : (
+              <>
+                <h4>🍱 Preparo em lote</h4>
+                {c.receitas.marmitas.map((m) => (
+                  <details key={m.nome} className="receita"><summary><b>{m.nome}</b> <span className="nota">· {m.quando} · {m.rendimento}</span></summary>
+                    <p className="nota">Ingredientes</p><ul>{m.ingredientes.map((x) => <li key={x}>{x}</li>)}</ul>
+                    <p className="nota">Preparo</p><ol>{m.passos.map((x) => <li key={x}>{x}</li>)}</ol>
+                    <p className="nota">🧊 {m.armazenamento}</p>
+                  </details>
+                ))}
+                <h4>👩‍🍳 Receitas da semana</h4>
+                {c.receitas.receitas.map((r) => (
+                  <details key={r.prato} className="receita"><summary><b>{r.prato}</b> <span className="nota">· {r.tempo}</span></summary>
+                    <p className="nota">Ingredientes</p><ul>{r.ingredientes.map((x) => <li key={x}>{x}</li>)}</ul>
+                    <p className="nota">Preparo</p><ol>{r.passos.map((x) => <li key={x}>{x}</li>)}</ol>
+                    {r.dica && <p className="nota">💡 {r.dica}</p>}
+                  </details>
+                ))}
+                <button className="sec pequeno" disabled={iaRec.carregando} onClick={gerarReceitas}>{iaRec.carregando ? 'Escrevendo…' : 'Gerar de novo'}</button>
+              </>
+            )}
+            <Erro texto={iaRec.erro} />
+          </div>
           {c.dicas.length > 0 && <div className="cartao"><h3>💡 Dicas da semana</h3><ul>{c.dicas.map((x) => <li key={x}>{x}</li>)}</ul></div>}
         </>
       )}
@@ -95,6 +166,7 @@ export function Cardapio({ perfil }: { perfil: Perfil }) {
         <button disabled={ia.carregando || !incluidos.length} onClick={gerar}>{ia.carregando ? 'Montando…' : c ? 'Gerar de novo' : 'Gerar cardápio da semana'}</button>
         <Erro texto={ia.erro} />
       </div>
+      {iaRec.carregando && <Carregando texto="A IA está escrevendo as receitas e o plano de marmitas (1 a 2 minutos)…" />}
       {ia.carregando && <Carregando texto="A IA está montando o cardápio da casa e a lista de mercado (pode levar 2 a 3 minutos; mantenha o app aberto)…" />}
     </div>
   )

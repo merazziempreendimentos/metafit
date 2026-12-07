@@ -75,7 +75,7 @@ button.pequeno { padding: 6px 10px; font-size: 13px; }
 .abas button { flex: 1; background: none; color: var(--suave); display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; padding: 4px 0; }
 .abas button span { font-size: 20px; } .abas button.sel { color: var(--verde); }
 details summary { cursor: pointer; color: var(--verde); margin: 6px 0; }
-select.mes { width: auto; padding: 6px 8px; font-size: 14px; margin: 0; text-transform: capitalize; }
+select.mes { width: auto; padding: 6px 8px; font-size: 14px; margin: 0; }
 .medida-linha summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--texto); font-weight: 600; }
 .medida-linha summary input { width: 110px; margin: 0; padding: 8px; }
 .historico { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
@@ -97,3 +97,11 @@ button.foto img { width: 100%; height: 100%; object-fit: cover; }
 .pequeno-check { margin: 0; font-size: 13px; font-weight: 500; white-space: nowrap; }
 .detalhe { display: block; color: var(--suave); font-size: 12px; font-weight: 400; }
 .dias-semana { gap: 4px; } .dias-semana button { flex: 1; padding: 10px 0; min-width: 0; }
+.passos-lista { padding-left: 18px; } .passos-lista li { margin: 8px 0; font-size: 14px; }
+code { background: #1a1a1a; padding: 1px 5px; border-radius: 6px; font-size: 12px; word-break: break-all; color: var(--verde); }
+.troca { margin-top: 8px; }
+.receita { border-bottom: 1px solid var(--borda); padding: 6px 0; } .receita summary { color: var(--texto); }
+.sugestao { padding: 8px 0; border-bottom: 1px solid var(--borda); } .sugestao p { margin: 4px 0 0; }
+.barra-score { margin-top: 10px; font-size: 13px; } .barra-score .barra { height: 8px; margin-top: 4px; }
+.grafico { width: 100%; height: auto; }
+.abas button { font-size: 10px; } .abas button span { font-size: 18px; }

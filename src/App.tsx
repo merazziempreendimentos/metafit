@@ -6,12 +6,14 @@ import { Cardapio } from './screens/Cardapio'
 import { Mercado } from './screens/Mercado'
 import { Treinos } from './screens/Treinos'
 import { Perfil } from './screens/Perfil'
+import { Relatorio } from './screens/Relatorio'
 
 const ABAS = [
   { id: 'hoje', nome: 'Hoje', icone: '🏠' },
   { id: 'cardapio', nome: 'Cardápio', icone: '🥗' },
   { id: 'mercado', nome: 'Mercado', icone: '🛒' },
   { id: 'treinos', nome: 'Treinos', icone: '🏋️' },
+  { id: 'relatorio', nome: 'Relatório', icone: '📊' },
   { id: 'perfil', nome: 'Perfil', icone: '👤' },
 ] as const
 type Aba = (typeof ABAS)[number]['id']
@@ -19,7 +21,8 @@ type Aba = (typeof ABAS)[number]['id']
 export default function App() {
   const e = useEstado()
   const [editando, setEditando] = useState<'novo' | 'atual' | null>(null)
-  const [aba, setAba] = useState<Aba>('hoje')
+  const [aba, setAbaState] = useState<Aba>(() => (ABAS.some((a) => a.id === location.hash.slice(1)) ? (location.hash.slice(1) as Aba) : 'hoje'))
+  const setAba = (a: Aba) => { setAbaState(a); history.replaceState(null, '', a === 'hoje' ? '/' : `#${a}`) }
   const ativo = e.perfis.find((p) => p.id === e.ativoId)
 
   if (editando || !ativo) {
@@ -43,6 +46,7 @@ export default function App() {
       {aba === 'cardapio' && <Cardapio key={ativo.id} perfil={ativo} />}
       {aba === 'mercado' && <Mercado key={ativo.id} perfil={ativo} />}
       {aba === 'treinos' && <Treinos key={ativo.id} perfil={ativo} />}
+      {aba === 'relatorio' && <Relatorio key={ativo.id} perfil={ativo} />}
       {aba === 'perfil' && <Perfil key={ativo.id} perfil={ativo} aoEditar={() => setEditando('atual')} />}
       <nav className="abas">
         {ABAS.map((a) => (
