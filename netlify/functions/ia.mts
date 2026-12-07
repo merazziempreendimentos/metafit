@@ -103,9 +103,9 @@ export default async (req: Request, _context: Context) => {
 
   let resp = await chamar(modelo)
   // Se o modelo escolhido não existir mais ou estiver sem cota, tenta os reservas.
-  for (const reserva of ['gemini-2.5-flash', 'gemini-2.5-flash-lite']) {
+  for (const reserva of ['gemini-3.5-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']) {
     if (resp.ok || ![404, 429, 500, 503].includes(resp.status) || reserva === modelo) continue
-    console.warn(`Modelo ${modelo} respondeu ${resp.status}; tentando ${reserva}`)
+    console.warn(`Falhou (${resp.status}): ${(await resp.text()).slice(0, 200)}; tentando ${reserva}`)
     resp = await chamar(reserva)
   }
 
