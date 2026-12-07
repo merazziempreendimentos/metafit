@@ -104,7 +104,7 @@ export default async (req: Request, _context: Context) => {
   let resp = await chamar(modelo)
   // Se o modelo escolhido não existir mais ou estiver sem cota, tenta os reservas.
   for (const reserva of ['gemini-2.5-flash', 'gemini-2.5-flash-lite']) {
-    if (resp.ok || ![404, 429].includes(resp.status) || reserva === modelo) continue
+    if (resp.ok || ![404, 429, 500, 503].includes(resp.status) || reserva === modelo) continue
     console.warn(`Modelo ${modelo} respondeu ${resp.status}; tentando ${reserva}`)
     resp = await chamar(reserva)
   }
@@ -114,7 +114,9 @@ export default async (req: Request, _context: Context) => {
     console.error('Gemini', resp.status, detalhe.slice(0, 500))
     const msg = resp.status === 429
       ? 'Limite gratuito da Gemini atingido por agora. Tente de novo em alguns minutos.'
-      : `A Gemini respondeu com erro (${resp.status}).`
+      : resp.status === 503
+        ? 'A Gemini está sobrecarregada neste momento. Tente de novo em alguns instantes.'
+        : `A Gemini respondeu com erro (${resp.status}).`
     return Response.json({ erro: msg }, { status: 502 })
   }
 
