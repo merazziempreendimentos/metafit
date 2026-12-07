@@ -1,5 +1,9 @@
+import Anthropic from '@anthropic-ai/sdk'
+
 /**
- * Lógica compartilhada da IA do MetaFit (Gemini). A chave fica só no servidor
+ * Lógica compartilhada da IA do MetaFit. Motor principal: Claude (pelo AI Gateway do
+ * Netlify, sem chave própria). Reserva: Gemini, se houver GEMINI_API_KEY.
+ * Texto original: (Gemini). A chave fica só no servidor
  * (variável GEMINI_API_KEY no Netlify) e nunca vai para o celular nem para o repositório.
  */
 
@@ -125,9 +129,9 @@ export type Resposta = { status: number; corpo: { resultado?: unknown; erro?: st
 
 /** Confere se o servidor está configurado e se o app mandou o código certo. */
 export function autorizar(req: Request): Resposta | undefined {
-  const chave = Netlify.env.get('GEMINI_API_KEY') ?? process.env.GEMINI_API_KEY
+  const temIA = !!(env('ANTHROPIC_API_KEY') || env('GEMINI_API_KEY'))
   const codigo = Netlify.env.get('METAFIT_CODIGO')
-  if (!chave || !codigo) return { status: 503, corpo: { erro: 'A IA ainda não foi configurada no servidor (chave da Gemini ou código de acesso).' } }
+  if (!temIA || !codigo) return { status: 503, corpo: { erro: 'A IA ainda não foi configurada no servidor (motor de IA ou código de acesso).' } }
   if (req.headers.get('x-metafit-codigo') !== codigo) return { status: 401, corpo: { erro: 'Código de acesso inválido. Confira em Perfil → Configurar IA.' } }
 }
 
@@ -138,7 +142,73 @@ const env = (k: string) => Netlify.env.get(k) ?? process.env[k]
 /** Endereço da Gemini: direto no Google ou, se a chave própria for removida, pelo AI Gateway do Netlify. */
 const baseGemini = () => (env('GOOGLE_GEMINI_BASE_URL') || 'https://generativelanguage.googleapis.com').replace(/\/$/, '')
 
+/** Extrai o JSON da resposta (mesmo se vier com texto ou cercas de código em volta). */
+function lerJSON(texto: string): unknown {
+  const limpo = texto.replace(/^```(json)?|```$/g, '').trim()
+  try {
+    return JSON.parse(limpo)
+  } catch {
+    const i = limpo.indexOf('{'), f = limpo.lastIndexOf('}')
+    if (i >= 0 && f > i) return JSON.parse(limpo.slice(i, f + 1))
+    throw new Error('não-JSON')
+  }
+}
+
+/** Pedido à IA: tenta o Claude e, se falhar, a Gemini. */
 export async function executarIA(pedido: Pedido): Promise<Resposta> {
+  const acao = pedido.acao
+  if (!acao || !(acao in INSTRUCOES)) return { status: 400, corpo: { erro: 'Ação desconhecida.' } }
+  let r: Resposta | undefined
+  if (env('ANTHROPIC_API_KEY')) {
+    r = await executarClaude(pedido, acao)
+    if (r.status === 200 || !env('GEMINI_API_KEY')) return r
+    console.warn('Claude falhou, tentando Gemini:', r.corpo.erro)
+  }
+  return executarGemini(pedido)
+}
+
+async function executarClaude(pedido: Pedido, acao: Acao): Promise<Resposta> {
+  const longo = LONGOS.includes(acao)
+  const modelo = longo ? env('CLAUDE_MODELO_LONGO') || 'claude-sonnet-5-5' : env('CLAUDE_MODELO') || 'claude-haiku-5-5'
+  const imagens = partesImagem(pedido.imagens).map((p) => ({
+    type: 'image' as const,
+    source: { type: 'base64' as const, media_type: p.inline_data.mime_type as 'image/jpeg' | 'image/png' | 'image/webp' | 'image/gif', data: p.inline_data.data },
+  }))
+  const conteudo = [
+    ...imagens,
+    { type: 'text' as const, text: `${INSTRUCOES[acao]}\n\nDados da pessoa e contexto (JSON):\n${JSON.stringify(pedido.contexto ?? {})}` },
+    ...(pedido.texto ? [{ type: 'text' as const, text: `${acao === 'chat' ? 'Mensagem da pessoa agora' : 'Observação da pessoa'}: ${String(pedido.texto).slice(0, 2000)}` }] : []),
+    { type: 'text' as const, text: 'Responda SOMENTE com o JSON, começando em { e terminando em }.' },
+  ]
+  try {
+    // Sem argumentos: usa ANTHROPIC_API_KEY e ANTHROPIC_BASE_URL que o Netlify injeta (AI Gateway).
+    const claude = new Anthropic({ timeout: longo ? 300_000 : 60_000, maxRetries: 1 })
+    const msg = await claude.messages.stream({
+      model: modelo,
+      max_tokens: longo ? 32_000 : 4_000,
+      system: SISTEMA,
+      messages: [{ role: 'user', content: conteudo }],
+    }).finalMessage()
+    const texto = msg.content.map((b) => (b.type === 'text' ? b.text : '')).join('')
+    try {
+      return { status: 200, corpo: { resultado: lerJSON(texto) } }
+    } catch {
+      console.error('Claude: resposta não-JSON', msg.stop_reason, texto.slice(0, 300))
+      return { status: 502, corpo: { erro: msg.stop_reason === 'max_tokens' ? 'A resposta da IA ficou grande demais. Tente de novo.' : 'A IA respondeu num formato inesperado. Tente de novo.' } }
+    }
+  } catch (e) {
+    const status = e instanceof Anthropic.APIError ? e.status : undefined
+    console.error('Claude', status, String(e).slice(0, 400))
+    const msg = status === 429
+      ? 'Muitos pedidos à IA neste minuto. Espere um pouco e tente de novo.'
+      : status === 402 || /credit/i.test(String(e))
+        ? 'Os créditos de IA do Netlify acabaram. Recarregue em Netlify → Billing.'
+        : 'A IA (Claude) não respondeu agora. Tente de novo em instantes.'
+    return { status: 502, corpo: { erro: msg } }
+  }
+}
+
+async function executarGemini(pedido: Pedido): Promise<Resposta> {
   const chave = env('GEMINI_API_KEY')!
   const acao = pedido.acao
   if (!acao || !(acao in INSTRUCOES)) return { status: 400, corpo: { erro: 'Ação desconhecida.' } }
@@ -210,7 +280,7 @@ export async function executarIA(pedido: Pedido): Promise<Resposta> {
   const dados = await resp.json()
   const texto: string = dados?.candidates?.[0]?.content?.parts?.filter((p: { thought?: boolean }) => !p.thought).map((p: { text?: string }) => p.text ?? '').join('') ?? ''
   try {
-    return { status: 200, corpo: { resultado: JSON.parse(texto.replace(/^```(json)?|```$/g, '').trim()) } }
+    return { status: 200, corpo: { resultado: lerJSON(texto) } }
   } catch {
     console.error('Resposta não-JSON', texto.slice(0, 500))
     return { status: 502, corpo: { erro: 'A IA respondeu num formato inesperado. Tente de novo.' } }
