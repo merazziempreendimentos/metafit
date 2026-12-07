@@ -28,10 +28,14 @@ export function contextoPerfil(p: Perfil) {
   }
 }
 
+const SEMPRE_LONGO: AcaoIA[] = ['restaurante', 'relatorio', 'trocarRefeicao', 'coach']
+
 export async function pedirIA<T>(acao: AcaoIA, contexto: unknown, opcoes: { imagens?: string[]; texto?: string; longo?: boolean } = {}): Promise<T> {
   const codigo = estadoAtual().codigoIA
   if (!codigo) throw new ErroIA('Configure a IA primeiro em Perfil → Configurar IA.')
-  if (opcoes.longo) return pedirIALongo<T>(codigo, acao, contexto, opcoes)
+  // Pedidos só de texto e mais pesados vão direto pela fila (sem limite de 30 s).
+  const semImagem = !opcoes.imagens?.length
+  if (opcoes.longo || (semImagem && SEMPRE_LONGO.includes(acao))) return pedirIALongo<T>(codigo, acao, contexto, opcoes)
   let resp: Response
   try {
     resp = await fetch('/api/ia', {
@@ -41,6 +45,10 @@ export async function pedirIA<T>(acao: AcaoIA, contexto: unknown, opcoes: { imag
     })
   } catch {
     throw new ErroIA('Sem conexão com a internet.')
+  }
+  // A IA demorou mais de 30 s: tenta de novo pela fila, se o pedido couber (limite ~250 KB).
+  if ((resp.status === 502 || resp.status === 504) && JSON.stringify({ contexto, ...opcoes }).length < 240_000) {
+    return pedirIALongo<T>(codigo, acao, contexto, opcoes)
   }
   const json = await resp.json().catch(() => ({}))
   if (!resp.ok || json.erro) {
