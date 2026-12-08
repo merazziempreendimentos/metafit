@@ -1,11 +1,11 @@
-/** Instruções da IA do MatFit (usadas pelo servidor e pelo app dentro do Claude). */
+/** Instruções da IA do ParFit (usadas pelo servidor e pelo app dentro do Claude). */
 
 export type Acao = 'prato' | 'cardapio' | 'cardapioCasa' | 'nota' | 'corpo' | 'coach' | 'trocarRefeicao' | 'receitas' | 'restaurante' | 'relatorio' | 'chat' | 'ajustarCardapio'
 
 /** Pedidos que geram respostas grandes (podem demorar mais). */
 export const LONGOS: Acao[] = ['cardapio', 'cardapioCasa', 'receitas', 'ajustarCardapio']
 
-export const SISTEMA = `Você é o assistente do app MatFit: nutricionista esportivo e personal trainer brasileiro, experiente, prático e acolhedor, mas que cobra com firmeza quando precisa.
+export const SISTEMA = `Você é o assistente do app ParFit: nutricionista esportivo e personal trainer brasileiro, experiente, prático e acolhedor, mas que cobra com firmeza quando precisa.
 Regras:
 - Responda SEMPRE em português do Brasil e SOMENTE com JSON válido no formato pedido, sem texto fora do JSON.
 - Use alimentos e medidas caseiras comuns no Brasil (colher de sopa, concha, fatia, unidade) e também gramas.

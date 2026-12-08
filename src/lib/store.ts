@@ -33,7 +33,7 @@ function salvar(novo: Estado, manterData = false) {
   try {
     localStorage.setItem(CHAVE, JSON.stringify(estado))
   } catch {
-    alert('O armazenamento do celular para o MatFit está cheio. Apague fotos antigas de refeições em Hoje.')
+    alert('O armazenamento do celular para o ParFit está cheio. Apague fotos antigas de refeições em Hoje.')
   }
   ouvintes.forEach((f) => f())
 }

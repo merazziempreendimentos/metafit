@@ -2,7 +2,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { gastarUsoIA, usuarioDaRequisicao, type Usuario } from './conta.mts'
 
 /**
- * Lógica compartilhada da IA do MatFit. Motor principal: Claude (pelo AI Gateway do
+ * Lógica compartilhada da IA do ParFit. Motor principal: Claude (pelo AI Gateway do
  * Netlify, sem chave própria). Reserva: Gemini, se houver GEMINI_API_KEY.
  * Texto original: (Gemini). A chave fica só no servidor
  * (variável GEMINI_API_KEY no Netlify) e nunca vai para o celular nem para o repositório.

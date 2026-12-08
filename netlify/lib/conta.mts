@@ -3,7 +3,7 @@ import { randomBytes, scrypt as scryptCb, timingSafeEqual, createHash } from 'no
 import { promisify } from 'node:util'
 
 /**
- * Contas do MatFit: e-mail + senha (scrypt), sessões por token aleatório.
+ * Contas do ParFit: e-mail + senha (scrypt), sessões por token aleatório.
  * Tudo no Netlify Blobs, loja "contas":
  *   u/<id>            → Usuario
  *   email/<email>     → id do usuário

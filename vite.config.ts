@@ -15,8 +15,8 @@ export default defineConfig({
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       workbox: { importScripts: ['push-sw.js'], navigateFallbackDenylist: [/^\/api\//] },
       manifest: {
-        name: 'MatFit',
-        short_name: 'MatFit',
+        name: 'ParFit',
+        short_name: 'ParFit',
         description: 'Nutrição, treinos e metas do casal',
         lang: 'pt-BR',
         theme_color: '#262626',

@@ -48,7 +48,7 @@ export function lembretesDevidos(p: PessoaSync, cardapio: CardapioCasa | null, a
     if (r.min === undefined) continue
     const palavra = r.tipo.toLowerCase().split(' ')[0]
     const registrou = refeicoesHoje.some((x) => x.tipo.toLowerCase().startsWith(palavra))
-    if (!registrou && naJanela(r.min + 40)) out.push({ chave: `ref-${palavra}-${r.min}`, titulo: '📸 Foto da refeição', corpo: `${nome}, registre o ${r.tipo.toLowerCase()} no MatFit para eu calcular as calorias.` })
+    if (!registrou && naJanela(r.min + 40)) out.push({ chave: `ref-${palavra}-${r.min}`, titulo: '📸 Foto da refeição', corpo: `${nome}, registre o ${r.tipo.toLowerCase()} no ParFit para eu calcular as calorias.` })
   }
 
   // Treinos agendados: pré-treino 90 min antes e registro 30 min depois do fim.
@@ -58,13 +58,13 @@ export function lembretesDevidos(p: PessoaSync, cardapio: CardapioCasa | null, a
     if (ini === undefined) continue
     const n = esporte === 'Outro esporte' ? p.perfil.treinos?.outroEsporte || esporte : esporte
     if (naJanela(ini - 90)) out.push({ chave: `pre-${esporte}`, titulo: `🏋️ ${n} às ${fmt(ini)}`, corpo: 'Hora do pré-treino: carboidrato leve + um pouco de proteína (veja no cardápio).' })
-    if (!treinouHoje && naJanela(ini + e.minutos + 30)) out.push({ chave: `pos-${esporte}`, titulo: `✅ Registrou o ${n}?`, corpo: 'Anote o treino (e a foto!) no MatFit. Não esquece da refeição pós-treino.' })
+    if (!treinouHoje && naJanela(ini + e.minutos + 30)) out.push({ chave: `pos-${esporte}`, titulo: `✅ Registrou o ${n}?`, corpo: 'Anote o treino (e a foto!) no ParFit. Não esquece da refeição pós-treino.' })
   }
 
   // 8h: peso e medidas a cada 14 dias; fotos de evolução a cada 14 dias.
   if (naJanela(8 * 60)) {
     const ultMed = p.perfil.historicoMedidas?.map((h) => h.data).sort().at(-1)
-    if (!ultMed || dias(ultMed, data) >= 14) out.push({ chave: 'medidas', titulo: '⚖️ Dia de pesar e medir', corpo: `${nome}, já se passaram 14 dias. Em jejum, registre peso e medidas no MatFit.` })
+    if (!ultMed || dias(ultMed, data) >= 14) out.push({ chave: 'medidas', titulo: '⚖️ Dia de pesar e medir', corpo: `${nome}, já se passaram 14 dias. Em jejum, registre peso e medidas no ParFit.` })
     const ultFoto = p.perfil.fotos.map((f) => f.data).sort().at(-1)
     if (!ultFoto || dias(ultFoto, data) >= 14) out.push({ chave: 'fotos', titulo: '📷 Fotos de evolução', corpo: 'Hora das fotos de frente, lado e costas (tem temporizador no app).' })
   }

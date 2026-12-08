@@ -1,5 +1,5 @@
 /**
- * Versão do MatFit que roda DENTRO do Claude (artefato): a IA usa o plano do Claude
+ * Versão do ParFit que roda DENTRO do Claude (artefato): a IA usa o plano do Claude
  * de quem abre o app e os dados ficam guardados no banco do próprio artefato.
  */
 export const NO_CLAUDE = import.meta.env.VITE_CLAUDE === '1'

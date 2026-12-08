@@ -107,7 +107,7 @@ const RAPIDOS: AcaoIA[] = ['chat', 'prato', 'coach', 'restaurante']
 /** Dentro do Claude: a IA roda no plano do Claude de quem está usando o app. */
 async function pedirClaude<T>(acao: AcaoIA, contexto: unknown, opcoes: { imagens?: string[]; texto?: string }): Promise<T> {
   const sample = await usarSample()
-  if (!sample) throw new ErroIA('A IA do Claude não está disponível aqui. Abra o MatFit pelo app ou site do Claude, com a sua conta.')
+  if (!sample) throw new ErroIA('A IA do Claude não está disponível aqui. Abra o ParFit pelo app ou site do Claude, com a sua conta.')
   let imagens: Blob[] = []
   if (opcoes.imagens?.length) {
     const lim = await sample.limits().catch(() => ({ images: false }))

@@ -1,4 +1,4 @@
-# MatFit
+# ParFit
 
 App web instalável (PWA) de nutrição, treinos e metas para o casal.
 
