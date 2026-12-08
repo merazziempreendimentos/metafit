@@ -1,4 +1,5 @@
 import type { Config } from '@netlify/functions'
+import { getStore } from '@netlify/blobs'
 import { autorizar, executarIA, type Pedido } from '../lib/gemini.mts'
 import { avisarSeMarcado, tarefas } from '../lib/aviso-ia.mts'
 
@@ -9,7 +10,7 @@ import { avisarSeMarcado, tarefas } from '../lib/aviso-ia.mts'
  * (/api/ia-avisar), manda uma notificação quando terminar.
  */
 export default async (req: Request) => {
-  const { id, ...pedido } = (await req.json().catch(() => ({}))) as Pedido & { id: string }
+  const { id, anexo, ...pedido } = (await req.json().catch(() => ({}))) as Pedido & { id: string; anexo?: string }
   if (!id || !/^[\w-]{8,64}$/.test(id)) return
   const store = tarefas()
   const a = await autorizar(req, true)
@@ -18,6 +19,13 @@ export default async (req: Request) => {
     return
   }
   const uid = a.usuario.id
+  // Fotos grandes chegam antes, por /api/ia-anexo (a fila só aceita ~250 KB por pedido).
+  if (anexo && /^[\w-]{8,64}$/.test(anexo)) {
+    const anexos = getStore({ name: 'ia-anexos', consistency: 'strong' })
+    const x = (await anexos.get(anexo, { type: 'json' })) as { uid: string; imagens: string[] } | null
+    await anexos.delete(anexo)
+    if (x?.uid === uid) pedido.imagens = x.imagens
+  }
   const acao = pedido.acao
   await store.setJSON(id, { status: 'pendente', inicio: Date.now(), uid, acao })
   let fim: { status: string; resultado?: unknown; erro?: string }

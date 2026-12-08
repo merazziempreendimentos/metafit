@@ -151,40 +151,37 @@ export async function pedirIA<T>(acao: AcaoIA, contexto: unknown, opcoes: { imag
   if (NO_CLAUDE) return aplicarResultado(opcoes.aplicar, await pedirClaude<T>(acao, contexto, opcoes))
   const cab = cabecalhoConta()
   if (!cab) throw new ErroIA('Entre na sua conta para usar a IA.')
-  // Tudo vai pela fila (sem o limite de 30 s das funções normais), desde que o
-  // pedido caiba no limite de ~250 KB dela. Só pedidos maiores usam /api/ia direto.
-  const cabeNaFila = JSON.stringify({ contexto, ...opcoes }).length < 240_000
-  if (opcoes.longo || cabeNaFila) return pedirIALongo<T>(cab, acao, contexto, opcoes)
-  let resp: Response
+  // Tudo vai pela fila em segundo plano (sem o limite de 30 s das funções normais).
+  // A fila aceita no máximo ~250 KB por pedido: fotos maiores sobem antes, separadas.
+  const grande = JSON.stringify({ contexto, ...opcoes }).length >= 240_000
+  if (grande && opcoes.imagens?.length) {
+    const anexo = await enviarAnexo(cab, opcoes.imagens)
+    return pedirIALongo<T>(cab, acao, contexto, { ...opcoes, imagens: undefined, anexo })
+  }
+  return pedirIALongo<T>(cab, acao, contexto, opcoes)
+}
+
+/** Sobe as fotos de um pedido grande (até ~6 MB) e devolve o id para a fila usar. */
+async function enviarAnexo(cab: Record<string, string>, imagens: string[]): Promise<string> {
+  let r: Response
   try {
-    resp = await fetch('/api/ia', {
-      method: 'POST',
-      headers: cab,
-      body: JSON.stringify({ acao, contexto, imagens: opcoes.imagens, texto: opcoes.texto }),
-    })
+    r = await fetch('/api/ia-anexo', { method: 'POST', headers: cab, body: JSON.stringify({ imagens }) })
   } catch {
     throw new ErroIA('Sem conexão com a internet.')
   }
-  // A IA demorou mais de 30 s: tenta de novo pela fila, se o pedido couber (limite ~250 KB).
-  const json = await resp.json().catch(() => ({}))
-  if (resp.status === 504 || (resp.status === 502 && !json.erro)) {
-    throw new ErroIA('A IA demorou demais para responder. Tente de novo, de preferência com uma foto só.')
-  }
-  if (resp.status === 401) sessaoExpirou()
-  if (!resp.ok || json.erro) {
-    if (resp.status === 429 && !json.erro) throw new ErroIA('Muitos pedidos seguidos. Espere um minuto e tente de novo.')
-    throw new ErroIA(json.erro ?? `Erro ${resp.status}`)
-  }
-  return aplicarResultado(opcoes.aplicar, json.resultado as T)
+  if (r.status === 401) { sessaoExpirou(); throw new ErroIA('Sua sessão expirou. Entre de novo na sua conta.') }
+  const j = (await r.json().catch(() => ({}))) as { id?: string; erro?: string }
+  if (!r.ok || !j.id) throw new ErroIA(j.erro ?? (r.status === 413 ? 'A foto ficou grande demais. Tente uma foto mais próxima, só do cupom.' : `Erro ${r.status} ao enviar a foto.`))
+  return j.id
 }
 
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 /** Pedido demorado: o servidor processa em segundo plano e o app consulta até ficar pronto. */
-async function pedirIALongo<T>(cab: Record<string, string>, acao: AcaoIA, contexto: unknown, opcoes: { imagens?: string[]; texto?: string; aplicar?: Aplicar }): Promise<T> {
+async function pedirIALongo<T>(cab: Record<string, string>, acao: AcaoIA, contexto: unknown, opcoes: { imagens?: string[]; texto?: string; aplicar?: Aplicar; anexo?: string }): Promise<T> {
   const id = crypto.randomUUID()
   try {
-    const r = await fetch('/api/ia-longo', { method: 'POST', headers: cab, body: JSON.stringify({ id, acao, contexto, imagens: opcoes.imagens, texto: opcoes.texto }) })
+    const r = await fetch('/api/ia-longo', { method: 'POST', headers: cab, body: JSON.stringify({ id, acao, contexto, imagens: opcoes.imagens, texto: opcoes.texto, anexo: opcoes.anexo }) })
     if (r.status === 401) { sessaoExpirou(); throw new ErroIA('Sua sessão expirou. Entre de novo na sua conta.') }
     if (!r.ok) throw new ErroIA(`Erro ${r.status} ao enviar o pedido.`)
   } catch (e) {
