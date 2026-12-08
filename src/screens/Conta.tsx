@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { adminSenha, adminUsuarios, atualizarConta, entrarNaCasa, gerarConvite, sair, trocarSenha } from '../lib/conta'
+import { adminSenha, adminUsuarios, atualizarConta, entrarNaCasa, excluirConta, gerarConvite, sair, trocarSenha } from '../lib/conta'
 import { useEstado } from '../lib/store'
 import { Erro } from './comum'
 
@@ -15,6 +15,7 @@ export function ContaCartao() {
   const [usuarios, setUsuarios] = useState<{ nome: string; email: string; criadoEm: number; admin: boolean }[]>()
   const [admEmail, setAdmEmail] = useState('')
   const [admSenha, setAdmSenha] = useState('')
+  const [senhaExcluir, setSenhaExcluir] = useState('')
   if (!s) return null
 
   const tentar = (f: () => Promise<unknown>, msg?: string) => async () => {
@@ -34,6 +35,12 @@ export function ContaCartao() {
           <label>Senha atual<input type="password" value={senhaAtual} onChange={(ev) => setSenhaAtual(ev.target.value)} autoComplete="current-password" /></label>
           <label>Nova senha<input type="password" value={senhaNova} onChange={(ev) => setSenhaNova(ev.target.value)} autoComplete="new-password" minLength={6} /></label>
           <button onClick={tentar(async () => { await trocarSenha(senhaAtual, senhaNova); setSenhaAtual(''); setSenhaNova('') }, 'Senha trocada ✓')}>Salvar nova senha</button>
+        </details>
+        <details>
+          <summary>Excluir minha conta</summary>
+          <p className="nota">Apaga sua conta e seus dados do servidor. Não dá para desfazer.</p>
+          <label>Digite sua senha para confirmar<input type="password" value={senhaExcluir} onChange={(ev) => setSenhaExcluir(ev.target.value)} autoComplete="current-password" /></label>
+          <button className="sec" onClick={tentar(async () => { if (confirm('Excluir sua conta e todos os seus dados? Não dá para desfazer.')) await excluirConta(senhaExcluir) })}>Excluir conta para sempre</button>
         </details>
         <button className="sec" onClick={() => { if (confirm('Sair da conta neste aparelho? Os dados continuam salvos na conta, mas as fotos deste aparelho serão apagadas.')) sair() }}>Sair da conta</button>
       </div>

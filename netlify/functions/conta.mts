@@ -128,6 +128,26 @@ export default async (req: Request, context: Context) => {
     return json({ usuario: publico(novo), casa: await resumoCasa(u.casaId) })
   }
 
+  if (acao === 'excluir') {
+    // Apaga a conta e os dados da pessoa no servidor (pede a senha de novo).
+    if (!(await senhaConfere(corpo.senha ?? '', u.senha))) return json({ erro: 'Senha incorreta.' }, 401)
+    const casa = await lerCasa(u.casaId)
+    await salvarCasa({ ...casa, membros: casa.membros.filter((m) => m !== u.id) })
+    const store = getStore({ name: 'casa', consistency: 'strong' })
+    await store.delete(`${prefixoCasa(u.casaId)}pessoa/${u.perfilId}`)
+    const push = getStore({ name: 'push', consistency: 'strong' })
+    for (const b of (await push.list({ prefix: `sub/${u.perfilId}/` })).blobs) await push.delete(b.key)
+    if (u.atalho) await contas().delete(`atalho/${u.atalho}`)
+    for (const b of (await contas().list({ prefix: 'sessao/' })).blobs) {
+      const x = (await contas().get(b.key, { type: 'json' })) as { uid: string } | null
+      if (x?.uid === u.id) await contas().delete(b.key)
+    }
+    await contas().delete(`perfil/${u.perfilId}`)
+    await contas().delete(`email/${normEmail(u.email)}`)
+    await contas().delete(`u/${u.id}`)
+    return json({ ok: true })
+  }
+
   if (acao === 'trocar-senha') {
     if (!(await senhaConfere(corpo.atual ?? '', u.senha))) return json({ erro: 'Senha atual incorreta.' }, 401)
     if ((corpo.nova ?? '').length < 6) return json({ erro: 'A nova senha precisa ter pelo menos 6 caracteres.' }, 400)

@@ -84,3 +84,8 @@ export const trocarSenha = (atual: string, nova: string) => api('trocar-senha', 
 export const chaveAtalho = () => api<{ chave: string }>('atalho', {}).then((r) => r.chave)
 export const adminUsuarios = () => api<{ usuarios: { nome: string; email: string; criadoEm: number; admin: boolean }[] }>('admin-usuarios').then((r) => r.usuarios)
 export const adminSenha = (email: string, nova: string) => api('admin-senha', { email, nova })
+
+export async function excluirConta(senha: string) {
+  await api('excluir', { senha })
+  acoes.limparTudo()
+}
