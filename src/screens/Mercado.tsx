@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { acoes, dadosDe, hojeISO, lerEstado, useEstado } from '../lib/store'
 import { avisoDe, contextoPerfil, pedirIA, registrarAplicador } from '../lib/ia'
-import type { CardapioCasa, Compra, Perfil } from '../lib/types'
+import type { CardapioCasa, Compra, ItemMercado, Perfil } from '../lib/types'
 import { planoDaPessoa } from '../lib/cardapio'
 import { BotaoFoto, Carregando, Erro, useIA } from './comum'
 
 registrarAplicador<{ listaMercado: CardapioCasa['listaMercado'] }>('listaMercado', (r) => {
   const casa = lerEstado().cardapioCasa
   if (!casa || !Array.isArray(r.listaMercado) || !r.listaMercado.length) return
-  acoes.salvarCardapioCasa({ ...casa, listaMercado: r.listaMercado.map((i) => ({ ...i, comprado: !!i.comprado })) })
+  acoes.salvarCardapioCasa({ ...casa, listaMercado: r.listaMercado.map((i) => ({ ...i, comprado: !!i.comprado && !i.temEmCasa, temEmCasa: !!i.temEmCasa })) })
   return `✅ Lista atualizada pelo cardápio desta semana (${r.listaMercado.length} itens).`
 })
 registrarAplicador<Omit<Compra, 'id' | 'data'>, { perfilId: string }>('nota', (r, d) => {
@@ -31,27 +31,33 @@ export function Mercado({ perfil }: { perfil: Perfil }) {
     const r = await iaLista.rodar(() => pedirIA<{ listaMercado: CardapioCasa['listaMercado'] }>('listaMercado', {
       pessoas: casa.pessoas.map((x) => x.nome),
       cardapio: casa.dias.map((d) => ({ dia: d.dia, refeicoes: d.refeicoes.filter((x) => !x.livre).map((x) => ({ tipo: x.tipo, porPessoa: Object.fromEntries(Object.entries(x.porPessoa).map(([n, v]) => [n, v.itens.map((i) => `${i.nome} ${i.quantidade}`)])) })) })),
-      jaComprados: casa.listaMercado.filter((i) => i.comprado).map((i) => i.item),
+      jaComprados: casa.listaMercado.filter((i) => i.comprado && !i.temEmCasa).map((i) => i.item),
+      temEmCasa: casa.listaMercado.filter((i) => i.temEmCasa).map((i) => i.item),
     }, { longo: true, aplicar: { nome: 'listaMercado' } }))
     if (r) setAviso(avisoDe(r))
   }
   const categorias = [...new Set(lista.map((i) => i.categoria))]
   const ultima = d.compras.at(-1)
 
-  function marcar(idx: number) {
-    if (casa) return acoes.salvarCardapioCasa({ ...casa, listaMercado: casa.listaMercado.map((i, j) => (j === idx ? { ...i, comprado: !i.comprado } : i)) })
+  function mudarItem(idx: number, mudar: (i: ItemMercado) => ItemMercado) {
+    if (casa) return acoes.salvarCardapioCasa({ ...casa, listaMercado: casa.listaMercado.map((i, j) => (j === idx ? mudar(i) : i)) })
     acoes.atualizarDados(perfil.id, (x) => x.cardapio ? ({
       ...x,
-      cardapio: { ...x.cardapio, listaMercado: x.cardapio.listaMercado.map((i, j) => (j === idx ? { ...i, comprado: !i.comprado } : i)) },
+      cardapio: { ...x.cardapio, listaMercado: x.cardapio.listaMercado.map((i, j) => (j === idx ? mudar(i) : i)) },
     }) : x)
   }
+  const marcar = (idx: number) => mudarItem(idx, (i) => ({ ...i, comprado: !i.comprado, temEmCasa: false }))
+  const tenho = (idx: number) => mudarItem(idx, (i) => ({ ...i, temEmCasa: !i.temEmCasa, comprado: false }))
+  const [verTenho, setVerTenho] = useState(false)
+  const qtdTenho = lista.filter((i) => i.temEmCasa).length
+  const aComprar = lista.filter((i) => !i.temEmCasa)
 
   async function lerNota() {
     if (!nota) return
     const r = await ia.rodar(() =>
       pedirIA<Omit<Compra, 'id' | 'data'>>('nota', {
         pessoa: contextoPerfil(perfil),
-        listaMercado: lista.map((i) => `${i.item} (${i.quantidade})`),
+        listaMercado: aComprar.map((i) => `${i.item} (${i.quantidade})`),
         cardapioDaSemana: plano?.dias.map((x) => ({ dia: x.dia, refeicoes: x.refeicoes.map((y) => `${y.tipo}: ${y.itens.map((i) => i.nome).join(', ')}`) })),
       }, { imagens: [nota], aplicar: { nome: 'nota', dados: { perfilId: perfil.id } } }),
     )
@@ -72,17 +78,35 @@ export function Mercado({ perfil }: { perfil: Perfil }) {
       {iaLista.carregando && <Carregando texto="A IA está refazendo a lista de mercado pelo cardápio atual (cerca de 1 minuto). Pode sair do app: você recebe uma notificação quando ficar pronta." />}
       {lista.length === 0 ? <p className="nota">Gere o cardápio da semana e a lista de mercado aparece aqui.</p> : (
         <>
-          <p className="nota">{lista.filter((i) => i.comprado).length} de {lista.length} itens marcados</p>
-          {categorias.map((cat) => (
-            <div key={cat} className="cartao">
-              <h3>{cat}</h3>
-              {lista.map((i, idx) => i.categoria === cat && (
-                <label key={idx} className={`check item-lista ${i.comprado ? 'riscado' : ''}`}>
-                  <input type="checkbox" checked={!!i.comprado} onChange={() => marcar(idx)} /> <span>{i.item} <span className="nota">{i.quantidade}</span>{'detalhe' in i && i.detalhe ? <small className="detalhe">{String(i.detalhe)}</small> : null}</span>
-                </label>
+          <p className="nota">{aComprar.filter((i) => i.comprado).length} de {aComprar.length} itens comprados{qtdTenho ? ` · ${qtdTenho} já tem em casa` : ''}. Toque em 🏠 no que você já tem em casa para tirar da compra.</p>
+          {categorias.map((cat) => {
+            const itens = lista.map((i, idx) => ({ i, idx })).filter(({ i }) => i.categoria === cat && !i.temEmCasa)
+            if (!itens.length) return null
+            return (
+              <div key={cat} className="cartao">
+                <h3>{cat}</h3>
+                {itens.map(({ i, idx }) => (
+                  <div key={idx} className="linha-item">
+                    <label className={`check item-lista ${i.comprado ? 'riscado' : ''}`}>
+                      <input type="checkbox" checked={!!i.comprado} onChange={() => marcar(idx)} /> <span>{i.item} <span className="nota">{i.quantidade}</span>{'detalhe' in i && i.detalhe ? <small className="detalhe">{String(i.detalhe)}</small> : null}</span>
+                    </label>
+                    <button className="sec pequeno" title="Já tenho em casa" onClick={() => tenho(idx)}>🏠</button>
+                  </div>
+                ))}
+              </div>
+            )
+          })}
+          {qtdTenho > 0 && (
+            <div className="cartao">
+              <div className="linha-entre"><h3>🏠 Já tenho em casa ({qtdTenho})</h3><button className="sec pequeno" onClick={() => setVerTenho(!verTenho)}>{verTenho ? 'Esconder' : 'Ver'}</button></div>
+              {verTenho && lista.map((i, idx) => i.temEmCasa && (
+                <div key={idx} className="linha-item">
+                  <span className="item-lista riscado">{i.item} <span className="nota">{i.quantidade}</span></span>
+                  <button className="sec pequeno" onClick={() => tenho(idx)}>Voltar para a compra</button>
+                </div>
               ))}
             </div>
-          ))}
+          )}
         </>
       )}
 

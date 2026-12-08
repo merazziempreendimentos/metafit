@@ -38,6 +38,7 @@ Regras:
 - Repita preparos para facilitar cozinhar em lote, mas varie o suficiente.
 - Use a "agendaTreinosDaSemana" de cada pessoa: nos dias de treino, coloque um pré-treino leve 60 a 90 min antes do horário (carboidrato de fácil digestão + um pouco de proteína) e uma refeição pós-treino com proteína e carboidrato; distribua mais carboidrato nos dias e horários de treino e um pouco menos nos dias de descanso, mantendo a média semanal da meta. Treino de manhã cedo pede café da manhã reforçado depois; treino à noite pede jantar como pós-treino. Indique no "tipo" quando a refeição for pré ou pós-treino (ex.: "Lanche da tarde (pré-treino)").
 - Use exatamente os nomes das pessoas como chaves em "porPessoa" e "totais".
+- Se vier "temEmCasa", prefira usar esses alimentos que a casa já tem (sem forçar).
 - A lista de mercado é da casa: SOME as quantidades de todas as pessoas na semana (ex.: Wesley 5 bananas + Julia 10 = 15 bananas), em unidades de compra (kg, g, unidades, pacotes, dúzias), e explique a soma em "detalhe".
 Responda no formato:
 {"resumo": string, "dias": [{"dia": "Segunda"|"Terça"|"Quarta"|"Quinta"|"Sexta"|"Sábado"|"Domingo", "refeicoes": [{"tipo": string, "horario": string, "juntos": boolean, "livre": boolean, "porPessoa": {"<nome>": {"itens": [{"nome": string, "quantidade": string, "kcal": number}], "kcal": number}}}], "totais": {"<nome>": {"kcal": number, "proteina": number, "carbo": number, "gordura": number}}}], "listaMercado": [{"categoria": string, "item": string, "quantidade": string, "detalhe": string}], "dicas": [string]}`,
@@ -45,9 +46,10 @@ Responda no formato:
   listaMercado: `Refaça a lista de mercado da casa a partir do cardápio da semana ATUAL enviado em "cardapio" (o cardápio pode ter sido trocado ou ajustado, então ignore listas antigas).
 - SOME as quantidades de todas as pessoas e de todos os dias, em unidades de compra (kg, g, unidades, pacotes, dúzias, litros), e explique a soma em "detalhe" (ex.: "Wesley 700 g + Julia 500 g na semana").
 - Ignore refeições livres. Agrupe por categoria (Hortifrúti, Carnes e ovos, Laticínios, Mercearia, Padaria, Congelados, Bebidas, Outros).
-- Itens em "jaComprados" já estão em casa: mantenha-os na lista com o mesmo nome e marque "comprado": true.
+- Itens em "jaComprados" já foram comprados: mantenha-os na lista com o mesmo nome e marque "comprado": true.
+- Itens em "temEmCasa" a pessoa já tem na despensa: mantenha-os com o mesmo nome e marque "temEmCasa": true.
 Responda no formato:
-{"listaMercado": [{"categoria": string, "item": string, "quantidade": string, "detalhe": string, "comprado": boolean}]}`,
+{"listaMercado": [{"categoria": string, "item": string, "quantidade": string, "detalhe": string, "comprado": boolean, "temEmCasa": boolean}]}`,
 
   trocarRefeicao: `Troque UMA refeição do cardápio da casa por outra equivalente (mesmas calorias e macros por pessoa, tolerância de 5%), respeitando o motivo da troca, gostos e restrições.
 Se a refeição original era "juntos", a nova também deve ser o mesmo prato para todos, mudando só as quantidades. Mantenha o tipo e o horário.

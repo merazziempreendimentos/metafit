@@ -113,7 +113,7 @@ export type TreinoFeito = {
 export type ItemRefeicao = { nome: string; quantidade: string; kcal: number }
 export type RefeicaoPlano = { tipo: string; horario: string; itens: ItemRefeicao[]; kcal: number; livre: boolean }
 export type DiaPlano = { dia: string; refeicoes: RefeicaoPlano[]; kcal: number; proteina: number; carbo: number; gordura: number }
-export type ItemMercado = { categoria: string; item: string; quantidade: string; comprado?: boolean }
+export type ItemMercado = { categoria: string; item: string; quantidade: string; comprado?: boolean; /** Já tem em casa: não precisa comprar. */ temEmCasa?: boolean }
 
 export type Cardapio = {
   geradoEm: string

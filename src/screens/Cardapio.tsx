@@ -9,15 +9,21 @@ import { Carregando, Erro, useIA } from './comum'
 type NovoCardapio = Omit<CardapioCasa, 'geradoEm' | 'atualizadoEm' | 'pessoas' | 'refeicoesJuntos'>
 type Ajuste = Omit<CardapioCasa, 'geradoEm' | 'atualizadoEm' | 'pessoas' | 'refeicoesJuntos' | 'receitas'> & { resumoAjuste?: string; novaMetaKcal?: Record<string, number> }
 
+/** Mantém marcado o que a casa já tem, quando a lista é refeita. */
+function manterTenho(nova: CardapioCasa['listaMercado'] | undefined): CardapioCasa['listaMercado'] {
+  const tenho = new Set((lerEstado().cardapioCasa?.listaMercado ?? []).filter((i) => i.temEmCasa).map((i) => i.item.toLowerCase()))
+  return (nova ?? []).map((i) => (tenho.has(i.item.toLowerCase()) ? { ...i, temEmCasa: true } : i))
+}
+
 // O que fazer com cada resposta da IA, mesmo se ela chegar com o app reaberto.
 registrarAplicador<NovoCardapio, { pessoas: CardapioCasa['pessoas']; refeicoesJuntos: string[] }>('cardapioCasa', (r, d) => {
-  acoes.salvarCardapioCasa({ ...r, geradoEm: hojeISO(), atualizadoEm: Date.now(), pessoas: d.pessoas, refeicoesJuntos: d.refeicoesJuntos })
+  acoes.salvarCardapioCasa({ ...r, listaMercado: manterTenho(r.listaMercado), geradoEm: hojeISO(), atualizadoEm: Date.now(), pessoas: d.pessoas, refeicoesJuntos: d.refeicoesJuntos })
 })
 registrarAplicador<Ajuste, { pessoas: { id: string; nome: string }[] }>('ajustarCardapio', (r, d) => {
   const c = lerEstado().cardapioCasa
   if (!c || !Array.isArray(r.dias) || !r.dias.length) return
   const { resumoAjuste, novaMetaKcal, ...novo } = r
-  acoes.salvarCardapioCasa({ ...c, ...novo, listaMercado: novo.listaMercado?.length ? novo.listaMercado : c.listaMercado, dicas: novo.dicas ?? c.dicas, receitas: undefined })
+  acoes.salvarCardapioCasa({ ...c, ...novo, listaMercado: novo.listaMercado?.length ? manterTenho(novo.listaMercado) : c.listaMercado, dicas: novo.dicas ?? c.dicas, receitas: undefined })
   const metasMudadas: string[] = []
   for (const x of d.pessoas) {
     const p = lerEstado().perfis.find((y) => y.id === x.id)
@@ -110,6 +116,7 @@ export function Cardapio({ perfil }: { perfil: Perfil }) {
       pedirIA<NovoCardapio>('cardapioCasa', {
         pessoas: pessoas.map((p) => ({ ...contextoPerfil(p), nome: nomes[p.id] })),
         refeicoesJuntos: juntos,
+        temEmCasa: c?.listaMercado.filter((i) => i.temEmCasa).map((i) => i.item),
         cardapioAnterior: c ? c.dias.map((x) => ({ dia: x.dia, refeicoes: x.refeicoes.map((y) => `${y.tipo}: ${Object.values(y.porPessoa)[0]?.itens.map((i) => i.nome).join(', ')}`) })) : undefined,
         ultimaCompra: pessoas.map((p) => dadosDe(e, p.id).compras.at(-1)).filter(Boolean).map((x) => ({ itens: x!.itens.map((i) => i.nome), faltaram: x!.faltaram }))[0],
         refeicoesForaDoPlanoRecentes: pessoas.flatMap((p) => dadosDe(e, p.id).refeicoes.filter((x) => !x.dentroDoPlano).slice(-5).map((x) => `${nomes[p.id]}: ${x.descricao}`)),
