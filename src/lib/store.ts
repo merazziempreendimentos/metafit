@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { CardapioCasa, DadosPessoa, Estado, Perfil, PessoaSync, RegistroDia } from './types'
+import type { CardapioCasa, DadosPessoa, Estado, Perfil, PessoaSync, RegistroDia, Sessao } from './types'
 
 const CHAVE = 'metafit:v1'
 
@@ -69,6 +69,19 @@ export const acoes = {
   },
   ativar(id: string | undefined) {
     salvar({ ...estado, ativoId: id })
+  },
+  /** Guarda (ou tira) a conta logada. Ao entrar, mostra o perfil da própria pessoa. */
+  setSessao(s: Sessao | undefined) {
+    const ativoId = s && estado.perfis.some((p) => p.id === s.usuario.perfilId) ? s.usuario.perfilId : estado.ativoId
+    const novaConta = s && s.usuario.id !== estado.sessao?.usuario.id
+    salvar({ ...estado, sessao: s, ativoId, sincronizadoEm: novaConta ? undefined : estado.sincronizadoEm })
+    if (s) setTimeout(() => ouvintesMudancaLocal.forEach((f) => f()), 0)
+  },
+  /** Sai da conta e apaga os dados deste aparelho (eles continuam no servidor). */
+  limparTudo() {
+    localStorage.removeItem(CHAVE)
+    estado = { perfis: [], registros: {} }
+    ouvintes.forEach((f) => f())
   },
   setCodigoIA(codigo: string) {
     setTimeout(() => ouvintesMudancaLocal.forEach((f) => f()), 0)

@@ -14,7 +14,7 @@ export async function chavesVapid(): Promise<{ publicKey: string; privateKey: st
   return novas
 }
 
-export type Assinatura = { pessoaId: string; subscription: wp.PushSubscription; criadaEm: number }
+export type Assinatura = { pessoaId: string; casaId?: string; subscription: wp.PushSubscription; criadaEm: number }
 
 export async function enviarPush(a: Assinatura, titulo: string, corpo: string, url = '/'): Promise<'ok' | 'expirada' | 'erro'> {
   const { publicKey, privateKey } = await chavesVapid()

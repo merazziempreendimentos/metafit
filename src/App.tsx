@@ -8,6 +8,8 @@ import { Treinos } from './screens/Treinos'
 import { Perfil } from './screens/Perfil'
 import { Relatorio } from './screens/Relatorio'
 import { Chat } from './screens/Chat'
+import { Entrar, QuemSouEu } from './screens/Entrar'
+import { NO_CLAUDE } from './lib/claude'
 
 const ABAS = [
   { id: 'hoje', nome: 'Hoje', icone: '🏠' },
@@ -26,6 +28,15 @@ export default function App() {
   const [aba, setAbaState] = useState<Aba>(() => (ABAS.some((a) => a.id === location.hash.slice(1)) ? (location.hash.slice(1) as Aba) : 'hoje'))
   const setAba = (a: Aba) => { setAbaState(a); history.replaceState(null, '', a === 'hoje' ? '/' : `#${a}`) }
   const ativo = e.perfis.find((p) => p.id === e.ativoId)
+  const [criandoMeu, setCriandoMeu] = useState(false)
+
+  // Fora do Claude, o app pede uma conta (os dados ficam no servidor, por conta).
+  if (!NO_CLAUDE && !e.sessao) return <Entrar />
+  const meuId = e.sessao?.usuario.perfilId
+  if (!NO_CLAUDE && meuId && !e.perfis.some((p) => p.id === meuId)) {
+    if (!criandoMeu) return <QuemSouEu aoCriarNovo={() => setCriandoMeu(true)} />
+    return <Onboarding key={meuId} idNovo={meuId} aoTerminar={() => setCriandoMeu(false)} />
+  }
 
   if (editando || !ativo) {
     return (

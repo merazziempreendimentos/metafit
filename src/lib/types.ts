@@ -184,7 +184,10 @@ export type Estado = {
   ativoId?: string
   registros: Record<string, RegistroDia[]> // por perfil
   dados?: Record<string, DadosPessoa> // por perfil
+  /** Código antigo da casa (antes das contas). Só serve para levar os dados ao criar a conta. */
   codigoIA?: string
+  /** Conta logada neste aparelho. */
+  sessao?: Sessao
   versoes?: Record<string, number> // última alteração local de cada pessoa (ms)
   cardapioCasa?: CardapioCasa
   sincronizadoEm?: number
@@ -216,3 +219,7 @@ export type Receitas = {
 
 /** O que cada celular manda para a casa (sem fotos, que ficam só no aparelho). */
 export type PessoaSync = { id: string; atualizadoEm: number; perfil: Perfil; dados: DadosPessoa; registros: RegistroDia[] }
+
+export type UsuarioApp = { id: string; email: string; nome: string; perfilId: string; casaId: string; admin?: boolean; criadoEm: number }
+export type CasaResumo = { id: string; convite?: string; membros: { nome: string; perfilId: string }[] }
+export type Sessao = { token: string; usuario: UsuarioApp; casa?: CasaResumo }

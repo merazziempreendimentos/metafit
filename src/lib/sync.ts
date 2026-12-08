@@ -1,4 +1,5 @@
 import { acoes, aoMudarLocal, dadosDe, estadoAtual } from './store'
+import { cabecalhoConta, sessaoExpirou } from './conta'
 import type { CardapioCasa, PessoaSync, TreinoFeito } from './types'
 
 /**
@@ -9,10 +10,7 @@ const enviados: Record<string, number> = {}
 let cardapioEnviado = 0
 let rodando = false
 
-function cabecalho() {
-  const codigo = estadoAtual().codigoIA
-  return codigo ? { 'content-type': 'application/json', 'x-metafit-codigo': codigo } : undefined
-}
+const cabecalho = cabecalhoConta
 
 function paraEnviar(id: string): PessoaSync | undefined {
   const e = estadoAtual()
@@ -39,9 +37,14 @@ export async function sincronizar() {
   rodando = true
   try {
     const r = await fetch('/api/casa', { headers: cab, cache: 'no-store' })
+    if (r.status === 401) return sessaoExpirou()
     if (!r.ok) return
     const remoto = (await r.json()) as { pessoas: PessoaSync[]; cardapio?: CardapioCasa; externos?: { pessoaId: string; treino: TreinoFeito }[] }
     acoes.aplicarRemoto(remoto.pessoas ?? [], remoto.cardapio ?? undefined)
+    // Num aparelho novo, abre direto no perfil da própria conta.
+    const eu = estadoAtual().sessao?.usuario.perfilId
+    const atual = estadoAtual()
+    if (eu && !atual.perfis.some((p) => p.id === atual.ativoId) && atual.perfis.some((p) => p.id === eu)) acoes.ativar(eu)
     // Treinos que chegaram do Apple Watch (Atalho do iPhone).
     for (const x of remoto.externos ?? []) {
       const atual = dadosDe(estadoAtual(), x.pessoaId)

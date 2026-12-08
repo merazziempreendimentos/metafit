@@ -8,6 +8,7 @@ import type { AvaliacaoCorpo, FotoRegistro, Medidas, Perfil as TPerfil } from '.
 import { Carregando, Erro, useIA } from './comum'
 import { CameraTimer } from './CameraTimer'
 import { ativarNotificacoes, permissaoAtual, suporteNotificacoes } from '../lib/notificacoes'
+import { ContaCartao } from './Conta'
 
 export function Perfil({ perfil, aoEditar }: { perfil: TPerfil; aoEditar: () => void }) {
   const e = useEstado()
@@ -16,7 +17,6 @@ export function Perfil({ perfil, aoEditar }: { perfil: TPerfil; aoEditar: () => 
   const mac = macros(perfil, meta.kcal)
   const bf = gorduraMarinha(perfil)
   const sem = perfil.metas?.pesoAlvo ? semanasEstimadas(perfil.pesoKg, perfil.metas.pesoAlvo, meta.deficitDia) : undefined
-  const [codigo, setCodigo] = useState(e.codigoIA ?? '')
   const [fotos, setFotos] = useState<FotoRegistro>({ data: hojeISO() })
   const ia = useIA()
   const ultimaAval = d.avaliacoes.at(-1)
@@ -149,10 +149,10 @@ export function Perfil({ perfil, aoEditar }: { perfil: TPerfil; aoEditar: () => 
       {!NO_CLAUDE && <div className="cartao">
         <h3>🔔 Lembretes no celular</h3>
         <p className="nota">Água a cada 2 horas (se estiver atrasado), foto das refeições nos horários do cardápio, pré-treino 90 min antes e registro depois do treino, peso, medidas e fotos a cada 14 dias, e um resumo às 21h30.</p>
-        {!suporte.ok ? <p className="aviso">{suporte.motivo}</p> : (
+        {perfil.id !== e.sessao?.usuario.perfilId ? <p className="nota">Os lembretes de {perfil.nome.split(' ')[0]} são ligados no celular de {perfil.nome.split(' ')[0]}, na conta dele(a).</p> : !suporte.ok ? <p className="aviso">{suporte.motivo}</p> : (
           <>
-            <button onClick={async () => { setNotif(undefined); setNotifErro(undefined); try { setNotif(await ativarNotificacoes(perfil.id)) } catch (e) { setNotifErro((e as Error).message) } }}>
-              {permissaoAtual() === 'granted' ? `Reativar lembretes de ${perfil.nome.split(' ')[0]} neste celular` : `Ativar lembretes de ${perfil.nome.split(' ')[0]} neste celular`}
+            <button onClick={async () => { setNotif(undefined); setNotifErro(undefined); try { setNotif(await ativarNotificacoes()) } catch (e) { setNotifErro((e as Error).message) } }}>
+              {permissaoAtual() === 'granted' ? 'Reativar meus lembretes neste celular' : 'Ativar meus lembretes neste celular'}
             </button>
             {notif && <p>✅ {notif}</p>}
             <Erro texto={notifErro} />
@@ -160,14 +160,7 @@ export function Perfil({ perfil, aoEditar }: { perfil: TPerfil; aoEditar: () => 
         )}
       </div>}
 
-      {!NO_CLAUDE && <div className="cartao">
-        <h3>🔑 Código da casa e IA</h3>
-        <p className="nota">O mesmo código nos dois celulares: libera a IA e junta os perfis do casal (um acompanha o outro, cardápio e mercado da casa).</p>
-        <div className="linha">
-          <input type="password" value={codigo} onChange={(ev) => setCodigo(ev.target.value)} placeholder="código" />
-          <button onClick={() => acoes.setCodigoIA(codigo)}>{e.codigoIA && e.codigoIA === codigo.trim() ? 'Salvo ✓' : 'Salvar'}</button>
-        </div>
-      </div>}
+      {!NO_CLAUDE && <ContaCartao />}
     </div>
   )
 }

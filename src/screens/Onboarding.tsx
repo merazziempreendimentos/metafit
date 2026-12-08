@@ -1,6 +1,5 @@
-import { NO_CLAUDE } from '../lib/claude'
 import { useState } from 'react'
-import { acoes, estadoAtual, hojeISO } from '../lib/store'
+import { acoes, hojeISO } from '../lib/store'
 import { DICAS_FOTOS, DICAS_GERAIS, MEDIDAS } from '../lib/medidas'
 import { DIAS_SEMANA, esportesDe, METS } from '../lib/calc'
 import { CameraTimer } from './CameraTimer'
@@ -9,8 +8,8 @@ import type { Alimentacao, FotoRegistro, Metas, Perfil, Treinos } from '../lib/t
 const PASSOS = ['Você', 'Medidas', 'Fotos', 'Metas', 'Alimentação', 'Treinos'] as const
 const FOCOS = ['Barriga', 'Braços', 'Pernas', 'Glúteos', 'Costas', 'Peito', 'Corpo todo']
 
-const novoPerfil = (): Perfil => ({
-  id: crypto.randomUUID(),
+const novoPerfil = (id?: string): Perfil => ({
+  id: id ?? crypto.randomUUID(),
   nome: '',
   sexo: 'M',
   nascimento: '',
@@ -46,8 +45,8 @@ const treinosPadrao: Treinos = {
 
 const num = (v: string) => (v === '' ? 0 : Number(v.replace(',', '.')))
 
-export function Onboarding({ inicial, aoTerminar }: { inicial?: Perfil; aoTerminar: () => void }) {
-  const [p, setP] = useState<Perfil>(inicial ?? novoPerfil())
+export function Onboarding({ inicial, idNovo, aoTerminar }: { inicial?: Perfil; idNovo?: string; aoTerminar: () => void }) {
+  const [p, setP] = useState<Perfil>(inicial ?? novoPerfil(idNovo))
   const [passo, setPasso] = useState(0)
   const [foto, setFoto] = useState<FotoRegistro>(p.fotos.at(-1) ?? { data: hojeISO() })
   const [camera, setCamera] = useState<'frente' | 'lado' | 'costas'>()
@@ -94,11 +93,6 @@ export function Onboarding({ inicial, aoTerminar }: { inicial?: Perfil; aoTermin
       {passo === 0 && (
         <section>
           <h2>Vamos começar por você</h2>
-          {!inicial && !NO_CLAUDE && (
-            <label>Código da casa (o mesmo do seu par)
-              <input defaultValue={estadoAtual().codigoIA ?? ''} placeholder="ex.: mf-xxxxxx" onBlur={(e) => e.target.value.trim() && acoes.setCodigoIA(e.target.value)} />
-            </label>
-          )}
           <label>Nome<input value={p.nome} onChange={(e) => set({ nome: e.target.value })} /></label>
           <label>Sexo
             <div className="opcoes">

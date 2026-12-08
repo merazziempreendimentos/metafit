@@ -4,11 +4,13 @@ import { acoes, dadosDe, hojeISO, useEstado } from '../lib/store'
 import { esportesDe, gastoTreino, METS, treinosDeHoje, treinosPorSemana } from '../lib/calc'
 import type { Perfil, TreinoFeito } from '../lib/types'
 import { BotaoFoto, diasEntre, miniatura } from './comum'
+import { chaveAtalho } from '../lib/conta'
 
 const FATOR = { leve: 0.8, moderada: 1, intensa: 1.2 }
 
 export function Treinos({ perfil }: { perfil: Perfil }) {
   const e = useEstado()
+  const [linkAtalho, setLinkAtalho] = useState<string>()
   const d = dadosDe(e, perfil.id)
   const hoje = hojeISO()
   const cfgs = esportesDe(perfil.treinos)
@@ -103,7 +105,16 @@ export function Treinos({ perfil }: { perfil: Perfil }) {
           <li>Abra o app <b>Atalhos</b> → aba <b>Automação</b> → <b>+</b> → <b>Treino do Apple Watch</b> → marque <b>Termina</b> → <b>Executar Imediatamente</b>.</li>
           <li>Adicione a ação <b>Encontrar Amostras de Saúde</b>: tipo <b>Treinos</b>, ordenar por <b>Data de Início</b> (mais recente primeiro), limite <b>1</b>.</li>
           <li>Adicione <b>Obter Detalhes das Amostras de Saúde</b> três vezes, para pegar <b>Tipo</b>, <b>Duração</b> (em minutos) e <b>Energia Ativa</b>.</li>
-          <li>Adicione <b>Obter Conteúdo do URL</b>: URL <code>{location.origin}/api/treino-externo?codigo=SEU_CODIGO</code> (troque pelo código da casa), Método <b>POST</b>, Corpo <b>JSON</b> com os campos: <code>pessoa</code> = {perfil.nome.split(' ')[0]}, <code>esporte</code> = Tipo, <code>minutos</code> = Duração, <code>kcal</code> = Energia Ativa.</li>
+          <li>Adicione <b>Obter Conteúdo do URL</b>: URL = o link pessoal abaixo, Método <b>POST</b>, Corpo <b>JSON</b> com os campos: <code>esporte</code> = Tipo, <code>minutos</code> = Duração, <code>kcal</code> = Energia Ativa.
+            {perfil.id === e.sessao?.usuario.perfilId ? (
+              <div>
+                {linkAtalho ? <><code className="quebra">{linkAtalho}</code><button className="sec pequeno" onClick={() => navigator.clipboard?.writeText(linkAtalho)}>Copiar link</button></> : (
+                  <button className="sec" onClick={async () => { try { setLinkAtalho(`${location.origin}/api/treino-externo?chave=${await chaveAtalho()}`) } catch (x) { alert((x as Error).message) } }}>Gerar meu link pessoal</button>
+                )}
+                <p className="nota">Esse link é só seu: não compartilhe. Gerar outro desliga o anterior.</p>
+              </div>
+            ) : <p className="nota">O link é gerado na conta de {perfil.nome.split(' ')[0]}, no celular dele(a).</p>}
+          </li>
           <li>Salve e faça um treino curto de teste no relógio.</li>
         </ol>
         <p className="nota">Os nomes das ações podem variar um pouco conforme a versão do iOS. Se não achar algum, me avise.</p>

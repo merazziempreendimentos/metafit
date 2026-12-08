@@ -137,3 +137,11 @@ code { background: #1a1a1a; padding: 1px 5px; border-radius: 6px; font-size: 12p
 .previas button { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; padding: 0; border-radius: 50%; font-size: 11px; background: var(--fundo); color: #fff; border: 1px solid var(--borda); }
 .memoria { list-style: none; padding: 0 !important; } .memoria li { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px solid var(--borda); padding: 6px 0; font-size: 14px; }
 .botao-coach { width: 100%; margin: 12px 0 0; font-size: 16px; }
+
+/* Entrar / criar conta */
+.tela-entrar { max-width: 420px; margin: 0 auto; padding: calc(32px + env(safe-area-inset-top)) 16px 32px; display: flex; flex-direction: column; gap: 12px; }
+.tela-entrar .marca { font-size: 40px; letter-spacing: -1px; } .tela-entrar .marca span { color: var(--verde); }
+.tela-entrar form { display: flex; flex-direction: column; gap: 4px; }
+.tela-entrar .opcoes button { flex: 1; }
+.codigo-convite { font-size: 28px; font-weight: 800; letter-spacing: 4px; color: var(--verde); }
+.quebra { word-break: break-all; display: block; margin: 6px 0; }

@@ -1,5 +1,5 @@
 import { agendaTreinos, gastoTotal, gorduraMarinha, idade, imc, macros, metaAguaMl, metaCalorica } from './calc'
-import { estadoAtual } from './store'
+import { cabecalhoConta, sessaoExpirou } from './conta'
 import type { Perfil } from './types'
 import { NO_CLAUDE, paraBlob, usarSample } from './claude'
 import { INSTRUCOES, LONGOS, SISTEMA } from './prompts'
@@ -32,17 +32,17 @@ export function contextoPerfil(p: Perfil) {
 
 export async function pedirIA<T>(acao: AcaoIA, contexto: unknown, opcoes: { imagens?: string[]; texto?: string; longo?: boolean } = {}): Promise<T> {
   if (NO_CLAUDE) return pedirClaude<T>(acao, contexto, opcoes)
-  const codigo = estadoAtual().codigoIA
-  if (!codigo) throw new ErroIA('Configure a IA primeiro em Perfil → Configurar IA.')
+  const cab = cabecalhoConta()
+  if (!cab) throw new ErroIA('Entre na sua conta para usar a IA.')
   // Tudo vai pela fila (sem o limite de 30 s das funções normais), desde que o
   // pedido caiba no limite de ~250 KB dela. Só pedidos maiores usam /api/ia direto.
   const cabeNaFila = JSON.stringify({ contexto, ...opcoes }).length < 240_000
-  if (opcoes.longo || cabeNaFila) return pedirIALongo<T>(codigo, acao, contexto, opcoes)
+  if (opcoes.longo || cabeNaFila) return pedirIALongo<T>(cab, acao, contexto, opcoes)
   let resp: Response
   try {
     resp = await fetch('/api/ia', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-metafit-codigo': codigo },
+      headers: cab,
       body: JSON.stringify({ acao, contexto, ...opcoes }),
     })
   } catch {
@@ -53,8 +53,9 @@ export async function pedirIA<T>(acao: AcaoIA, contexto: unknown, opcoes: { imag
   if (resp.status === 504 || (resp.status === 502 && !json.erro)) {
     throw new ErroIA('A IA demorou demais para responder. Tente de novo, de preferência com uma foto só.')
   }
+  if (resp.status === 401) sessaoExpirou()
   if (!resp.ok || json.erro) {
-    if (resp.status === 429) throw new ErroIA('Muitos pedidos seguidos. Espere um minuto e tente de novo.')
+    if (resp.status === 429 && !json.erro) throw new ErroIA('Muitos pedidos seguidos. Espere um minuto e tente de novo.')
     throw new ErroIA(json.erro ?? `Erro ${resp.status}`)
   }
   return json.resultado as T
@@ -63,12 +64,11 @@ export async function pedirIA<T>(acao: AcaoIA, contexto: unknown, opcoes: { imag
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 /** Pedido demorado: o servidor processa em segundo plano e o app consulta até ficar pronto. */
-async function pedirIALongo<T>(codigo: string, acao: AcaoIA, contexto: unknown, opcoes: { imagens?: string[]; texto?: string }): Promise<T> {
+async function pedirIALongo<T>(cab: Record<string, string>, acao: AcaoIA, contexto: unknown, opcoes: { imagens?: string[]; texto?: string }): Promise<T> {
   const id = crypto.randomUUID()
-  const cab = { 'content-type': 'application/json', 'x-metafit-codigo': codigo }
   try {
     const r = await fetch('/api/ia-longo', { method: 'POST', headers: cab, body: JSON.stringify({ id, acao, contexto, imagens: opcoes.imagens, texto: opcoes.texto }) })
-    if (r.status === 401) throw new ErroIA('Código de acesso inválido. Confira em Perfil → Configurar IA.')
+    if (r.status === 401) { sessaoExpirou(); throw new ErroIA('Sua sessão expirou. Entre de novo na sua conta.') }
     if (!r.ok) throw new ErroIA(`Erro ${r.status} ao enviar o pedido.`)
   } catch (e) {
     throw e instanceof ErroIA ? e : new ErroIA('Sem conexão com a internet.')
@@ -79,6 +79,7 @@ async function pedirIALongo<T>(codigo: string, acao: AcaoIA, contexto: unknown, 
     try {
       const r = await fetch(`/api/ia-status?id=${id}`, { headers: cab, cache: 'no-store' })
       const j = await r.json()
+      if (r.status === 401) { sessaoExpirou(); throw new ErroIA('Sua sessão expirou. Entre de novo na sua conta.') }
       if (j.status === 'ok') return j.resultado as T
       if (j.status === 'erro' || j.erro) throw new ErroIA(j.erro ?? 'A IA não conseguiu responder.')
     } catch (e) {

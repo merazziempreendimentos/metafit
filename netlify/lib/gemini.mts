@@ -1,4 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk'
+import { gastarUsoIA, usuarioDaRequisicao, type Usuario } from './conta.mts'
 
 /**
  * Lógica compartilhada da IA do MetaFit. Motor principal: Claude (pelo AI Gateway do
@@ -26,12 +27,20 @@ function partesImagem(imagens: unknown): { inline_data: { mime_type: string; dat
 export type Pedido = { acao?: Acao; contexto?: unknown; imagens?: unknown; texto?: string }
 export type Resposta = { status: number; corpo: { resultado?: unknown; erro?: string } }
 
-/** Confere se o servidor está configurado e se o app mandou o código certo. */
-export function autorizar(req: Request): Resposta | undefined {
+/**
+ * Confere se o servidor tem IA configurada e se o pedido vem de uma conta logada.
+ * Com gastar=true, conta um uso no limite diário da pessoa.
+ */
+export async function autorizar(req: Request, gastar = false): Promise<{ usuario: Usuario } | { negado: Resposta }> {
   const temIA = !!(env('ANTHROPIC_API_KEY') || env('GEMINI_API_KEY'))
-  const codigo = Netlify.env.get('METAFIT_CODIGO')
-  if (!temIA || !codigo) return { status: 503, corpo: { erro: 'A IA ainda não foi configurada no servidor (motor de IA ou código de acesso).' } }
-  if (req.headers.get('x-metafit-codigo') !== codigo) return { status: 401, corpo: { erro: 'Código de acesso inválido. Confira em Perfil → Configurar IA.' } }
+  if (!temIA) return { negado: { status: 503, corpo: { erro: 'A IA ainda não foi configurada no servidor.' } } }
+  const usuario = await usuarioDaRequisicao(req)
+  if (!usuario) return { negado: { status: 401, corpo: { erro: 'Sua sessão expirou. Entre de novo na sua conta.' } } }
+  if (gastar) {
+    const uso = await gastarUsoIA(usuario)
+    if (!uso.ok) return { negado: { status: 429, corpo: { erro: `Você usou as ${uso.limite} análises de IA de hoje. Amanhã libera de novo.` } } }
+  }
+  return { usuario }
 }
 
 const MODELOS_RESERVA = ['gemini-3.5-flash', 'gemini-flash-latest', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']

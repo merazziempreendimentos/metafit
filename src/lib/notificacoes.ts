@@ -1,4 +1,4 @@
-import { estadoAtual } from './store'
+import { cabecalhoConta } from './conta'
 
 const instalado = () => window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
 
@@ -18,18 +18,17 @@ function chaveParaBytes(base64: string) {
 }
 
 /** Pede permissão, assina as notificações e registra no servidor para a pessoa. */
-export async function ativarNotificacoes(pessoaId: string): Promise<string> {
+export async function ativarNotificacoes(): Promise<string> {
   const s = suporteNotificacoes()
   if (!s.ok) throw new Error(s.motivo)
-  const codigo = estadoAtual().codigoIA
-  if (!codigo) throw new Error('Salve primeiro o código da casa (abaixo, em Código da casa e IA).')
+  const cab = cabecalhoConta()
+  if (!cab) throw new Error('Entre na sua conta primeiro.')
   const perm = await Notification.requestPermission()
   if (perm !== 'granted') throw new Error('Permissão negada. Libere em Ajustes → Notificações → MetaFit.')
-  const cab = { 'content-type': 'application/json', 'x-metafit-codigo': codigo }
   const { publicKey } = await (await fetch('/api/push', { headers: cab })).json()
   const reg = await navigator.serviceWorker.ready
   const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chaveParaBytes(publicKey) }))
-  const r = await fetch('/api/push', { method: 'POST', headers: cab, body: JSON.stringify({ pessoaId, subscription: sub.toJSON(), teste: true }) })
+  const r = await fetch('/api/push', { method: 'POST', headers: cab, body: JSON.stringify({ subscription: sub.toJSON(), teste: true }) })
   if (!r.ok) throw new Error('Não consegui registrar no servidor. Tente de novo.')
   return 'Pronto! Você deve receber uma notificação de teste agora.'
 }
