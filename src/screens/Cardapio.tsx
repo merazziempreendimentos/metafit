@@ -1,10 +1,47 @@
 import { useState } from 'react'
-import { acoes, dadosDe, hojeISO, useEstado } from '../lib/store'
-import { contextoPerfil, pedirIA } from '../lib/ia'
+import { acoes, dadosDe, hojeISO, lerEstado, useEstado } from '../lib/store'
+import { avisoDe, contextoPerfil, pedirIA, registrarAplicador } from '../lib/ia'
 import { metaBase } from '../lib/calc'
 import { nomesUnicos } from '../lib/cardapio'
 import type { CardapioCasa, Perfil, Receitas, RefeicaoCasa } from '../lib/types'
 import { Carregando, Erro, useIA } from './comum'
+
+type NovoCardapio = Omit<CardapioCasa, 'geradoEm' | 'atualizadoEm' | 'pessoas' | 'refeicoesJuntos'>
+type Ajuste = Omit<CardapioCasa, 'geradoEm' | 'atualizadoEm' | 'pessoas' | 'refeicoesJuntos' | 'receitas'> & { resumoAjuste?: string; novaMetaKcal?: Record<string, number> }
+
+// O que fazer com cada resposta da IA, mesmo se ela chegar com o app reaberto.
+registrarAplicador<NovoCardapio, { pessoas: CardapioCasa['pessoas']; refeicoesJuntos: string[] }>('cardapioCasa', (r, d) => {
+  acoes.salvarCardapioCasa({ ...r, geradoEm: hojeISO(), atualizadoEm: Date.now(), pessoas: d.pessoas, refeicoesJuntos: d.refeicoesJuntos })
+})
+registrarAplicador<Ajuste, { pessoas: { id: string; nome: string }[] }>('ajustarCardapio', (r, d) => {
+  const c = lerEstado().cardapioCasa
+  if (!c || !Array.isArray(r.dias) || !r.dias.length) return
+  const { resumoAjuste, novaMetaKcal, ...novo } = r
+  acoes.salvarCardapioCasa({ ...c, ...novo, listaMercado: novo.listaMercado?.length ? novo.listaMercado : c.listaMercado, dicas: novo.dicas ?? c.dicas, receitas: undefined })
+  const metasMudadas: string[] = []
+  for (const x of d.pessoas) {
+    const p = lerEstado().perfis.find((y) => y.id === x.id)
+    const alvo = novaMetaKcal?.[x.nome]
+    if (p && typeof alvo === 'number' && alvo > 0) {
+      acoes.ajustarMeta(p.id, Math.round(alvo - metaBase(p).kcal))
+      metasMudadas.push(`${x.nome}: ${Math.round(alvo)} kcal/dia`)
+    }
+  }
+  return `✅ Cardápio ajustado. ${resumoAjuste ?? ''}${metasMudadas.length ? ` Nova meta: ${metasMudadas.join(', ')}.` : ''}`
+})
+registrarAplicador<RefeicaoCasa & { comprarExtra?: string[] }, { dia: number; idx: number; tipo: string; horario: string }>('trocarRefeicao', (r, d) => {
+  const c = lerEstado().cardapioCasa
+  if (!c) return
+  const { comprarExtra, ...nova } = r
+  const dias = c.dias.map((x, i) => (i === d.dia ? { ...x, refeicoes: x.refeicoes.map((y, j) => (j === d.idx ? { ...nova, tipo: d.tipo, horario: d.horario } : y)) } : x))
+  const extras = (comprarExtra ?? []).filter((x) => !c.listaMercado.some((i) => i.item.toLowerCase() === x.toLowerCase()))
+  acoes.salvarCardapioCasa({ ...c, dias, listaMercado: [...c.listaMercado, ...extras.map((x) => ({ categoria: 'Extras (trocas)', item: x, quantidade: '' }))] })
+  return extras.length ? `Refeição trocada. Adicionei à lista de mercado: ${extras.join(', ')}.` : 'Refeição trocada.'
+})
+registrarAplicador<Receitas>('receitas', (r) => {
+  const c = lerEstado().cardapioCasa
+  if (c) acoes.salvarCardapioCasa({ ...c, receitas: r })
+})
 
 const hojeIdx = () => (new Date().getDay() + 6) % 7
 const REFEICOES = ['Café da manhã', 'Lanche da manhã', 'Almoço', 'Lanche da tarde', 'Jantar', 'Ceia']
@@ -21,33 +58,23 @@ export function Cardapio({ perfil }: { perfil: Perfil }) {
   const [verTodos, setVerTodos] = useState(false)
   const [trocando, setTrocando] = useState<{ idx: number; motivo: string }>()
   const [aviso, setAviso] = useState<string>()
-  const ia = useIA()
-  const iaTroca = useIA()
-  const iaRec = useIA()
-  const iaAjuste = useIA()
+  const ia = useIA('cardapioCasa')
+  const iaTroca = useIA('trocarRefeicao')
+  const iaRec = useIA('receitas')
+  const iaAjuste = useIA('ajustarCardapio')
   const [ajuste, setAjuste] = useState('')
 
   async function ajustar(textoPedido: string) {
     if (!c || !textoPedido.trim()) return
     const pessoas = prontos.filter((p) => c.pessoas.some((x) => x.id === p.id))
-    const r = await iaAjuste.rodar(() => pedirIA<Omit<CardapioCasa, 'geradoEm' | 'atualizadoEm' | 'pessoas' | 'refeicoesJuntos' | 'receitas'> & { resumoAjuste?: string; novaMetaKcal?: Record<string, number> }>('ajustarCardapio', {
+    const r = await iaAjuste.rodar(() => pedirIA<Ajuste>('ajustarCardapio', {
       pessoas: pessoas.map((p) => ({ ...contextoPerfil(p), nome: nomes[p.id] })),
       refeicoesJuntos: c.refeicoesJuntos,
       cardapioAtual: { resumo: c.resumo, dias: c.dias },
-    }, { texto: textoPedido, longo: true }))
-    if (!r || !Array.isArray(r.dias) || !r.dias.length) return
-    const { resumoAjuste, novaMetaKcal, ...novo } = r
-    acoes.salvarCardapioCasa({ ...c, ...novo, listaMercado: novo.listaMercado?.length ? novo.listaMercado : c.listaMercado, dicas: novo.dicas ?? c.dicas, receitas: undefined })
-    const metasMudadas: string[] = []
-    for (const p of pessoas) {
-      const alvo = novaMetaKcal?.[nomes[p.id]]
-      if (typeof alvo === 'number' && alvo > 0) {
-        acoes.ajustarMeta(p.id, Math.round(alvo - metaBase(p).kcal))
-        metasMudadas.push(`${nomes[p.id]}: ${Math.round(alvo)} kcal/dia`)
-      }
-    }
+    }, { texto: textoPedido, longo: true, aplicar: { nome: 'ajustarCardapio', dados: { pessoas: pessoas.map((p) => ({ id: p.id, nome: nomes[p.id] })) } } }))
+    if (!r) return
     setAjuste('')
-    setAviso(`✅ Cardápio ajustado. ${resumoAjuste ?? ''}${metasMudadas.length ? ` Nova meta: ${metasMudadas.join(', ')}.` : ''}`)
+    setAviso(avisoDe(r))
   }
 
   function contextoDe(nomesNaRefeicao: string[]) {
@@ -60,23 +87,18 @@ export function Cardapio({ perfil }: { perfil: Perfil }) {
     const r = await iaTroca.rodar(() => pedirIA<RefeicaoCasa & { comprarExtra?: string[] }>('trocarRefeicao', {
       pessoas: contextoDe(Object.keys(ref.porPessoa)), dia: c.dias[dia].dia, refeicaoAtual: ref,
       listaMercado: c.listaMercado.map((i) => i.item),
-    }, { texto: motivo || 'Quero outra opção' }))
+    }, { texto: motivo || 'Quero outra opção', aplicar: { nome: 'trocarRefeicao', dados: { dia, idx, tipo: ref.tipo, horario: ref.horario } } }))
     if (!r) return
-    const { comprarExtra, ...nova } = r
-    const dias = c.dias.map((d, i) => (i === dia ? { ...d, refeicoes: d.refeicoes.map((x, j) => (j === idx ? { ...nova, tipo: ref.tipo, horario: ref.horario } : x)) } : d))
-    const extras = (comprarExtra ?? []).filter((x) => !c.listaMercado.some((i) => i.item.toLowerCase() === x.toLowerCase()))
-    acoes.salvarCardapioCasa({ ...c, dias, listaMercado: [...c.listaMercado, ...extras.map((x) => ({ categoria: 'Extras (trocas)', item: x, quantidade: '' }))] })
     setTrocando(undefined)
-    setAviso(extras.length ? `Refeição trocada. Adicionei à lista de mercado: ${extras.join(', ')}.` : 'Refeição trocada.')
+    setAviso(avisoDe(r))
   }
 
   async function gerarReceitas() {
     if (!c) return
-    const r = await iaRec.rodar(() => pedirIA<Receitas>('receitas', {
+    await iaRec.rodar(() => pedirIA<Receitas>('receitas', {
       pessoas: c.pessoas.map((x) => x.nome),
       cardapio: c.dias.map((d) => ({ dia: d.dia, refeicoes: d.refeicoes.map((x) => ({ tipo: x.tipo, juntos: x.juntos, porPessoa: Object.fromEntries(Object.entries(x.porPessoa).map(([n, v]) => [n, v.itens.map((i) => `${i.nome} ${i.quantidade}`)])) })) })),
-    }, { longo: true }))
-    if (r) acoes.salvarCardapioCasa({ ...c, receitas: r })
+    }, { longo: true, aplicar: { nome: 'receitas' } }))
   }
   const eu = c?.pessoas.find((x) => x.id === perfil.id)?.nome
   const alterna = (l: string[], x: string) => (l.includes(x) ? l.filter((y) => y !== x) : [...l, x])
@@ -85,18 +107,15 @@ export function Cardapio({ perfil }: { perfil: Perfil }) {
     const pessoas = prontos.filter((p) => incluidos.includes(p.id))
     if (!pessoas.length) return
     const r = await ia.rodar(() =>
-      pedirIA<Omit<CardapioCasa, 'geradoEm' | 'atualizadoEm' | 'pessoas' | 'refeicoesJuntos'>>('cardapioCasa', {
+      pedirIA<NovoCardapio>('cardapioCasa', {
         pessoas: pessoas.map((p) => ({ ...contextoPerfil(p), nome: nomes[p.id] })),
         refeicoesJuntos: juntos,
         cardapioAnterior: c ? c.dias.map((x) => ({ dia: x.dia, refeicoes: x.refeicoes.map((y) => `${y.tipo}: ${Object.values(y.porPessoa)[0]?.itens.map((i) => i.nome).join(', ')}`) })) : undefined,
         ultimaCompra: pessoas.map((p) => dadosDe(e, p.id).compras.at(-1)).filter(Boolean).map((x) => ({ itens: x!.itens.map((i) => i.nome), faltaram: x!.faltaram }))[0],
         refeicoesForaDoPlanoRecentes: pessoas.flatMap((p) => dadosDe(e, p.id).refeicoes.filter((x) => !x.dentroDoPlano).slice(-5).map((x) => `${nomes[p.id]}: ${x.descricao}`)),
-      }, { texto: pedido || undefined, longo: true }),
+      }, { texto: pedido || undefined, longo: true, aplicar: { nome: 'cardapioCasa', dados: { pessoas: pessoas.map((p) => ({ id: p.id, nome: nomes[p.id] })), refeicoesJuntos: juntos } } }),
     )
-    if (r) {
-      acoes.salvarCardapioCasa({ ...r, geradoEm: hojeISO(), atualizadoEm: Date.now(), pessoas: pessoas.map((p) => ({ id: p.id, nome: nomes[p.id] })), refeicoesJuntos: juntos })
-      setPedido('')
-    }
+    if (r) setPedido('')
   }
 
   const atual = c?.dias[dia]
@@ -219,7 +238,7 @@ export function Cardapio({ perfil }: { perfil: Perfil }) {
       </div>
       {iaAjuste.carregando && <Carregando texto="A IA está ajustando o cardápio da semana (cerca de 1 minuto)…" />}
       {iaRec.carregando && <Carregando texto="A IA está escrevendo as receitas e o plano de marmitas (1 a 2 minutos)…" />}
-      {ia.carregando && <Carregando texto="A IA está montando o cardápio da casa e a lista de mercado (pode levar 2 a 3 minutos; mantenha o app aberto)…" />}
+      {ia.carregando && <Carregando texto="A IA está montando o cardápio da casa e a lista de mercado (2 a 3 minutos). Pode sair do app: o pedido continua e você recebe uma notificação quando ficar pronto." />}
     </div>
   )
 }

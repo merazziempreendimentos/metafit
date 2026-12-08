@@ -2,13 +2,17 @@ import { NO_CLAUDE } from '../lib/claude'
 import { useState } from 'react'
 import { acoes, dadosDe, hojeISO, useEstado } from '../lib/store'
 import { gastoTotal, gorduraMarinha, idade, imc, macros, metaAguaMl, metaCalorica, semanasEstimadas, situacaoMedicao, tmb } from '../lib/calc'
-import { contextoPerfil, pedirIA } from '../lib/ia'
+import { contextoPerfil, pedirIA, registrarAplicador } from '../lib/ia'
 import { DICAS_FOTOS, DICAS_GERAIS, MEDIDAS } from '../lib/medidas'
 import type { AvaliacaoCorpo, FotoRegistro, Medidas, Perfil as TPerfil } from '../lib/types'
 import { Carregando, Erro, useIA } from './comum'
 import { CameraTimer } from './CameraTimer'
 import { ativarNotificacoes, permissaoAtual, suporteNotificacoes } from '../lib/notificacoes'
 import { ContaCartao } from './Conta'
+
+registrarAplicador<Omit<AvaliacaoCorpo, 'data'>, { perfilId: string }>('corpo', (r, d) => {
+  acoes.atualizarDados(d.perfilId, (x) => ({ ...x, avaliacoes: [...x.avaliacoes, { ...r, data: hojeISO() }] }))
+})
 
 export function Perfil({ perfil, aoEditar }: { perfil: TPerfil; aoEditar: () => void }) {
   const e = useEstado()
@@ -18,7 +22,7 @@ export function Perfil({ perfil, aoEditar }: { perfil: TPerfil; aoEditar: () => 
   const bf = gorduraMarinha(perfil)
   const sem = perfil.metas?.pesoAlvo ? semanasEstimadas(perfil.pesoKg, perfil.metas.pesoAlvo, meta.deficitDia) : undefined
   const [fotos, setFotos] = useState<FotoRegistro>({ data: hojeISO() })
-  const ia = useIA()
+  const ia = useIA('corpo', (d) => d?.perfilId === perfil.id)
   const ultimaAval = d.avaliacoes.at(-1)
   const ultimasFotos = perfil.fotos.at(-1)
   const hoje = hojeISO()
@@ -48,9 +52,8 @@ export function Perfil({ perfil, aoEditar }: { perfil: TPerfil; aoEditar: () => 
       pessoa: contextoPerfil(perfil),
       avaliacaoAnterior: ultimaAval,
       ordemDasFotos: ['frente', 'lado', 'costas'].filter((_, i) => [fotos.frente, fotos.lado, fotos.costas][i]),
-    }, { imagens: imgs }))
+    }, { imagens: imgs, aplicar: { nome: 'corpo', dados: { perfilId: perfil.id } } }))
     if (r) {
-      acoes.atualizarDados(perfil.id, (x) => ({ ...x, avaliacoes: [...x.avaliacoes, { ...r, data: hojeISO() }] }))
       acoes.salvarPerfil({ ...perfil, fotos: [...perfil.fotos.filter((f) => f.data !== fotos.data), fotos] })
       setFotos({ data: hojeISO() })
     }

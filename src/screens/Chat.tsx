@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { acoes, agoraHora, dadosDe, diaDe, hojeISO, reduzirFoto, useEstado } from '../lib/store'
 import { diaSemanaHoje, treinosDeHoje } from '../lib/calc'
-import { contextoPerfil, ErroIA, pedirIA } from '../lib/ia'
+import { contextoPerfil, ErroIA, pedirIA, registrarAplicador, useTarefas } from '../lib/ia'
 import { planoDaPessoa } from '../lib/cardapio'
 import type { Confianca, MsgChat, Perfil, Refeicao, RefeicaoPlano, TreinoFeito } from '../lib/types'
 import { diasEntre, miniatura } from './comum'
@@ -23,6 +23,42 @@ const SUGESTOES = [
   'Como estou hoje? Estou cumprindo a dieta e os treinos?',
 ]
 
+// A resposta do coach é aplicada mesmo se chegar com o app reaberto.
+function aplicarChat(r: RespostaChat, { perfilId, hoje, foto }: { perfilId: string; hoje: string; foto?: string }) {
+  const agora = agoraHora()
+  const registros: NonNullable<MsgChat['registros']> = []
+  const novasRef: Refeicao[] = (r.registrarRefeicoes ?? []).filter((x) => x && x.kcal >= 0).map((x, _i, l) => ({
+    id: crypto.randomUUID(), data: hoje, hora: agora, tipo: x.tipo || 'Beliscada', descricao: x.descricao, itens: x.itens ?? [],
+    kcal: Math.round(x.kcal), proteina: Math.round(x.proteina ?? 0), carbo: Math.round(x.carbo ?? 0), gordura: Math.round(x.gordura ?? 0),
+    confianca: x.confianca, dentroDoPlano: !!x.dentroDoPlano, foto: l.length === 1 ? foto : undefined, avaliacao: 'Registrado pelo coach no chat',
+  }))
+  novasRef.forEach((x) => registros.push({ tipo: 'refeicao', id: x.id, rotulo: `🍽️ ${x.tipo}: ${x.kcal} kcal` }))
+  const novosTr: TreinoFeito[] = (r.registrarTreinos ?? []).filter((x) => x && x.minutos > 0).map((x) => ({
+    id: crypto.randomUUID(), data: hoje, modalidade: x.modalidade, minutos: Math.round(x.minutos), intensidade: x.intensidade ?? 'moderada', kcal: Math.round(x.kcal ?? 0), obs: x.obs || undefined,
+  }))
+  novosTr.forEach((x) => registros.push({ tipo: 'treino', id: x.id, rotulo: `🏋️ ${x.modalidade} ${x.minutos} min` }))
+  const agua = Math.round(r.aguaMl ?? 0)
+  if (agua > 0 && agua <= 3000) {
+    acoes.atualizarDia(perfilId, (x) => ({ ...x, aguaMl: x.aguaMl + agua }))
+    registros.push({ tipo: 'agua', ml: agua, rotulo: `💧 +${agua} ml` })
+  }
+  const resposta: MsgChat = { id: crypto.randomUUID(), de: 'coach', texto: r.resposta || 'Ok!', em: Date.now(), registros: registros.length ? registros : undefined }
+  acoes.atualizarDados(perfilId, (x) => {
+    const esquecer = (r.esquecer ?? []).map((f) => f.toLowerCase())
+    const mem = (x.memoria ?? []).filter((m) => !esquecer.some((f) => m.toLowerCase().includes(f) || f.includes(m.toLowerCase())))
+    for (const m of r.memoria ?? []) if (m && !mem.some((y) => y.toLowerCase() === m.toLowerCase())) mem.push(m)
+    return {
+      ...x,
+      refeicoes: [...x.refeicoes, ...novasRef],
+      treinos: [...x.treinos, ...novosTr],
+      memoria: mem.slice(-60),
+      ajusteDia: r.ajusteDoDia?.refeicoes?.length ? { data: hoje, motivo: r.ajusteDoDia.motivo, refeicoes: r.ajusteDoDia.refeicoes } : x.ajusteDia,
+      chat: [...(x.chat ?? []), resposta].slice(-80),
+    }
+  })
+}
+registrarAplicador<RespostaChat, { perfilId: string; hoje: string; foto?: string }>('chat', aplicarChat)
+
 /** Pedidos em andamento continuam mesmo se a pessoa trocar de aba. */
 const enviando = new Set<string>()
 
@@ -35,7 +71,8 @@ export function Chat({ perfil }: { perfil: Perfil }) {
   const [texto, setTexto] = useState('')
   const [fotos, setFotos] = useState<string[]>([])
   const [, forcar] = useState(0)
-  const ocupado = enviando.has(perfil.id)
+  const tarefas = useTarefas()
+  const ocupado = enviando.has(perfil.id) || tarefas.some((t) => t.acao === 'chat' && (t.aplicar?.dados as { perfilId?: string } | undefined)?.perfilId === perfil.id)
   const fim = useRef<HTMLDivElement>(null)
 
   useEffect(() => { fim.current?.scrollIntoView({ behavior: 'smooth' }) }, [msgs.length, ocupado])
@@ -80,48 +117,13 @@ export function Chat({ perfil }: { perfil: Perfil }) {
     setTexto(''); setFotos([])
     enviando.add(perfil.id); forcar((n) => n + 1)
     try {
-      const r = await pedirIA<RespostaChat>('chat', ctx, { texto: msg || '(mandou foto)', imagens })
-      aplicar(r, minis[0])
+      await pedirIA<RespostaChat>('chat', ctx, { texto: msg || '(mandou foto)', imagens, aplicar: { nome: 'chat', dados: { perfilId: perfil.id, hoje, foto: minis[0] } } })
     } catch (err) {
       const erro: MsgChat = { id: crypto.randomUUID(), de: 'coach', texto: err instanceof ErroIA ? err.message : 'Não consegui responder agora. Tente de novo.', em: Date.now(), erro: true }
       acoes.atualizarDados(perfil.id, (x) => ({ ...x, chat: [...(x.chat ?? []), erro].slice(-80) }))
     } finally {
       enviando.delete(perfil.id); forcar((n) => n + 1)
     }
-  }
-
-  function aplicar(r: RespostaChat, foto?: string) {
-    const agora = agoraHora()
-    const registros: NonNullable<MsgChat['registros']> = []
-    const novasRef: Refeicao[] = (r.registrarRefeicoes ?? []).filter((x) => x && x.kcal >= 0).map((x, _i, l) => ({
-      id: crypto.randomUUID(), data: hoje, hora: agora, tipo: x.tipo || 'Beliscada', descricao: x.descricao, itens: x.itens ?? [],
-      kcal: Math.round(x.kcal), proteina: Math.round(x.proteina ?? 0), carbo: Math.round(x.carbo ?? 0), gordura: Math.round(x.gordura ?? 0),
-      confianca: x.confianca, dentroDoPlano: !!x.dentroDoPlano, foto: l.length === 1 ? foto : undefined, avaliacao: 'Registrado pelo coach no chat',
-    }))
-    novasRef.forEach((x) => registros.push({ tipo: 'refeicao', id: x.id, rotulo: `🍽️ ${x.tipo}: ${x.kcal} kcal` }))
-    const novosTr: TreinoFeito[] = (r.registrarTreinos ?? []).filter((x) => x && x.minutos > 0).map((x) => ({
-      id: crypto.randomUUID(), data: hoje, modalidade: x.modalidade, minutos: Math.round(x.minutos), intensidade: x.intensidade ?? 'moderada', kcal: Math.round(x.kcal ?? 0), obs: x.obs || undefined,
-    }))
-    novosTr.forEach((x) => registros.push({ tipo: 'treino', id: x.id, rotulo: `🏋️ ${x.modalidade} ${x.minutos} min` }))
-    const agua = Math.round(r.aguaMl ?? 0)
-    if (agua > 0 && agua <= 3000) {
-      acoes.atualizarDia(perfil.id, (x) => ({ ...x, aguaMl: x.aguaMl + agua }))
-      registros.push({ tipo: 'agua', ml: agua, rotulo: `💧 +${agua} ml` })
-    }
-    const resposta: MsgChat = { id: crypto.randomUUID(), de: 'coach', texto: r.resposta || 'Ok!', em: Date.now(), registros: registros.length ? registros : undefined }
-    acoes.atualizarDados(perfil.id, (x) => {
-      const esquecer = (r.esquecer ?? []).map((f) => f.toLowerCase())
-      const mem = (x.memoria ?? []).filter((m) => !esquecer.some((f) => m.toLowerCase().includes(f) || f.includes(m.toLowerCase())))
-      for (const m of r.memoria ?? []) if (m && !mem.some((y) => y.toLowerCase() === m.toLowerCase())) mem.push(m)
-      return {
-        ...x,
-        refeicoes: [...x.refeicoes, ...novasRef],
-        treinos: [...x.treinos, ...novosTr],
-        memoria: mem.slice(-60),
-        ajusteDia: r.ajusteDoDia?.refeicoes?.length ? { data: hoje, motivo: r.ajusteDoDia.motivo, refeicoes: r.ajusteDoDia.refeicoes } : x.ajusteDia,
-        chat: [...(x.chat ?? []), resposta].slice(-80),
-      }
-    })
   }
 
   function desfazer(msgId: string, idx: number) {

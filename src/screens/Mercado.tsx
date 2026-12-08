@@ -1,9 +1,19 @@
 import { useState } from 'react'
-import { acoes, dadosDe, hojeISO, useEstado } from '../lib/store'
-import { contextoPerfil, pedirIA } from '../lib/ia'
+import { acoes, dadosDe, hojeISO, lerEstado, useEstado } from '../lib/store'
+import { avisoDe, contextoPerfil, pedirIA, registrarAplicador } from '../lib/ia'
 import type { CardapioCasa, Compra, Perfil } from '../lib/types'
 import { planoDaPessoa } from '../lib/cardapio'
 import { BotaoFoto, Carregando, Erro, useIA } from './comum'
+
+registrarAplicador<{ listaMercado: CardapioCasa['listaMercado'] }>('listaMercado', (r) => {
+  const casa = lerEstado().cardapioCasa
+  if (!casa || !Array.isArray(r.listaMercado) || !r.listaMercado.length) return
+  acoes.salvarCardapioCasa({ ...casa, listaMercado: r.listaMercado.map((i) => ({ ...i, comprado: !!i.comprado })) })
+  return `✅ Lista atualizada pelo cardápio desta semana (${r.listaMercado.length} itens).`
+})
+registrarAplicador<Omit<Compra, 'id' | 'data'>, { perfilId: string }>('nota', (r, d) => {
+  acoes.atualizarDados(d.perfilId, (x) => ({ ...x, compras: [...x.compras, { ...r, id: crypto.randomUUID(), data: hojeISO() }].slice(-12) }))
+})
 
 export function Mercado({ perfil }: { perfil: Perfil }) {
   const e = useEstado()
@@ -12,8 +22,8 @@ export function Mercado({ perfil }: { perfil: Perfil }) {
   const casa = e.cardapioCasa
   const lista = casa?.listaMercado ?? plano?.listaMercado ?? []
   const [nota, setNota] = useState<string>()
-  const ia = useIA()
-  const iaLista = useIA()
+  const ia = useIA('nota', (d) => d?.perfilId === perfil.id)
+  const iaLista = useIA('listaMercado')
   const [aviso, setAviso] = useState<string>()
 
   async function atualizarLista() {
@@ -22,10 +32,8 @@ export function Mercado({ perfil }: { perfil: Perfil }) {
       pessoas: casa.pessoas.map((x) => x.nome),
       cardapio: casa.dias.map((d) => ({ dia: d.dia, refeicoes: d.refeicoes.filter((x) => !x.livre).map((x) => ({ tipo: x.tipo, porPessoa: Object.fromEntries(Object.entries(x.porPessoa).map(([n, v]) => [n, v.itens.map((i) => `${i.nome} ${i.quantidade}`)])) })) })),
       jaComprados: casa.listaMercado.filter((i) => i.comprado).map((i) => i.item),
-    }, { longo: true }))
-    if (!r || !Array.isArray(r.listaMercado) || !r.listaMercado.length) return
-    acoes.salvarCardapioCasa({ ...casa, listaMercado: r.listaMercado.map((i) => ({ ...i, comprado: !!i.comprado })) })
-    setAviso(`✅ Lista atualizada pelo cardápio desta semana (${r.listaMercado.length} itens).`)
+    }, { longo: true, aplicar: { nome: 'listaMercado' } }))
+    if (r) setAviso(avisoDe(r))
   }
   const categorias = [...new Set(lista.map((i) => i.categoria))]
   const ultima = d.compras.at(-1)
@@ -45,12 +53,9 @@ export function Mercado({ perfil }: { perfil: Perfil }) {
         pessoa: contextoPerfil(perfil),
         listaMercado: lista.map((i) => `${i.item} (${i.quantidade})`),
         cardapioDaSemana: plano?.dias.map((x) => ({ dia: x.dia, refeicoes: x.refeicoes.map((y) => `${y.tipo}: ${y.itens.map((i) => i.nome).join(', ')}`) })),
-      }, { imagens: [nota] }),
+      }, { imagens: [nota], aplicar: { nome: 'nota', dados: { perfilId: perfil.id } } }),
     )
-    if (r) {
-      acoes.atualizarDados(perfil.id, (x) => ({ ...x, compras: [...x.compras, { ...r, id: crypto.randomUUID(), data: hojeISO() }].slice(-12) }))
-      setNota(undefined)
-    }
+    if (r) setNota(undefined)
   }
 
   return (
@@ -64,7 +69,7 @@ export function Mercado({ perfil }: { perfil: Perfil }) {
       )}
       {aviso && <p className="nota">{aviso}</p>}
       <Erro texto={iaLista.erro} />
-      {iaLista.carregando && <Carregando texto="A IA está refazendo a lista de mercado pelo cardápio atual (cerca de 1 minuto; mantenha o app aberto)…" />}
+      {iaLista.carregando && <Carregando texto="A IA está refazendo a lista de mercado pelo cardápio atual (cerca de 1 minuto). Pode sair do app: você recebe uma notificação quando ficar pronta." />}
       {lista.length === 0 ? <p className="nota">Gere o cardápio da semana e a lista de mercado aparece aqui.</p> : (
         <>
           <p className="nota">{lista.filter((i) => i.comprado).length} de {lista.length} itens marcados</p>

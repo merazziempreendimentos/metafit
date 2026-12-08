@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { acoes, agoraHora, dadosDe, diaDe, hojeISO, useEstado } from '../lib/store'
 import { macros, metaAguaMl, metaCalorica, situacaoMedicao, treinosDeHoje } from '../lib/calc'
-import { contextoPerfil, pedirIA } from '../lib/ia'
+import { contextoPerfil, pedirIA, registrarAplicador } from '../lib/ia'
 import type { Coach, Perfil, Refeicao } from '../lib/types'
 import { planoDaPessoa } from '../lib/cardapio'
 import { BotaoFoto, Carregando, diasEntre, Erro, miniatura, useIA } from './comum'
@@ -17,6 +17,10 @@ function tipoPelaHora(): string {
   if (h < 22) return 'Jantar'
   return 'Ceia'
 }
+
+registrarAplicador<Omit<Coach, 'data'>, { perfilId: string; hoje: string }>('coach', (r, d) => {
+  acoes.atualizarDados(d.perfilId, (x) => ({ ...x, coach: { ...r, data: d.hoje } }))
+})
 
 type RespostaPrato = Omit<Refeicao, 'id' | 'data' | 'hora' | 'tipo' | 'foto'>
 
@@ -64,7 +68,7 @@ export function Hoje({ perfil, irParaPerfil, irParaChat }: { perfil: Perfil; irP
   const [obs, setObs] = useState('')
   const [resultado, setResultado] = useState<RespostaPrato>()
   const ia = useIA()
-  const iaCoach = useIA()
+  const iaCoach = useIA('coach', (d) => d?.perfilId === perfil.id)
   const iaFora = useIA()
   const [lugar, setLugar] = useState('')
   const [fotoMenu, setFotoMenu] = useState<string>()
@@ -101,16 +105,15 @@ export function Hoje({ perfil, irParaPerfil, irParaChat }: { perfil: Perfil; irP
 
   async function chamarCoach() {
     const ultimos7 = d.refeicoes.filter((r) => diasEntre(r.data, hoje) < 7)
-    const r = await iaCoach.rodar(() =>
+    await iaCoach.rodar(() =>
       pedirIA<Omit<Coach, 'data'>>('coach', {
         pessoa: contextoPerfil(perfil),
         hora: agoraHora(),
         hoje: { refeicoes: refeicoes.map((x) => ({ tipo: x.tipo, kcal: x.kcal, dentroDoPlano: x.dentroDoPlano })), consumido: soma, aguaMl: dia.aguaMl, pesoAtualKg: perfil.pesoKg, ultimaPesagem: med.ultima },
         pendencias: pend,
         ultimos7Dias: { refeicoes: ultimos7.length, foraDoPlano: ultimos7.filter((r) => !r.dentroDoPlano).length, treinos: d.treinos.filter((t) => diasEntre(t.data, hoje) < 7).length },
-      }),
+      }, { aplicar: { nome: 'coach', dados: { perfilId: perfil.id, hoje } } }),
     )
-    if (r) acoes.atualizarDados(perfil.id, (x) => ({ ...x, coach: { ...r, data: hoje } }))
   }
 
   const med = situacaoMedicao(perfil, hoje)

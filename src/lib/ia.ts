@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { agendaTreinos, gastoTotal, gorduraMarinha, idade, imc, macros, metaAguaMl, metaCalorica } from './calc'
 import { cabecalhoConta, sessaoExpirou } from './conta'
 import type { Perfil } from './types'
@@ -30,8 +31,124 @@ export function contextoPerfil(p: Perfil) {
   }
 }
 
-export async function pedirIA<T>(acao: AcaoIA, contexto: unknown, opcoes: { imagens?: string[]; texto?: string; longo?: boolean } = {}): Promise<T> {
-  if (NO_CLAUDE) return pedirClaude<T>(acao, contexto, opcoes)
+/* ---------- Pedidos que continuam mesmo com o app fechado ----------
+ * Cada pedido à fila fica guardado no aparelho até o resultado chegar. O que fazer com o
+ * resultado (salvar o cardápio, a lista, a resposta do coach...) é um "aplicador" com nome,
+ * registrado pela tela. Ao reabrir o app, os pedidos pendentes são retomados e aplicados.
+ */
+export type Aplicar = { nome: string; dados?: unknown }
+type Tarefa = { id: string; acao: AcaoIA; criadoEm: number; aplicar?: Aplicar }
+type Aplicador = (resultado: any, dados: any) => string | void // eslint-disable-line @typescript-eslint/no-explicit-any
+const CHAVE_TAREFAS = 'parfit:tarefas'
+const aplicadores: Record<string, Aplicador> = {}
+const ouvintesTarefas = new Set<() => void>()
+const acompanhando = new Set<string>()
+
+/** Registra o que fazer com o resultado de um pedido (chamado no carregamento das telas). */
+export function registrarAplicador<R, D = undefined>(nome: string, fn: (resultado: R, dados: D) => string | void) {
+  aplicadores[nome] = fn as Aplicador
+}
+
+function lerTarefas(): Tarefa[] {
+  try { return JSON.parse(localStorage.getItem(CHAVE_TAREFAS) ?? '[]') as Tarefa[] } catch { return [] }
+}
+function gravarTarefas(l: Tarefa[]) {
+  try { localStorage.setItem(CHAVE_TAREFAS, JSON.stringify(l)) } catch { /* cheio */ }
+  ouvintesTarefas.forEach((f) => f())
+}
+const tirarTarefa = (id: string) => gravarTarefas(lerTarefas().filter((t) => t.id !== id))
+
+/** Pedidos à IA ainda em andamento (sobrevivem a trocar de aba e a fechar o app). */
+export function useTarefas(): Tarefa[] {
+  const [, set] = useState(0)
+  useEffect(() => {
+    const f = () => set((n) => n + 1)
+    ouvintesTarefas.add(f)
+    return () => { ouvintesTarefas.delete(f) }
+  }, [])
+  return lerTarefas()
+}
+
+function aplicarResultado<T>(aplicar: Aplicar | undefined, r: T): T {
+  if (!aplicar) return r
+  const fn = aplicadores[aplicar.nome]
+  const aviso = fn ? fn(r, aplicar.dados) : undefined
+  return (aviso && r && typeof r === 'object' ? { ...r, _aviso: aviso } : r) as T
+}
+/** Mensagem que o aplicador devolveu (ex.: "Cardápio ajustado."). */
+export const avisoDe = (r: unknown) => (r as { _aviso?: string } | undefined)?._aviso
+
+/* Avisos de pedidos que terminaram depois de o app ser reaberto. */
+const avisos: { id: string; texto: string; erro?: boolean }[] = []
+const ouvintesAvisos = new Set<() => void>()
+function novoAviso(texto: string, erro?: boolean) {
+  avisos.push({ id: crypto.randomUUID(), texto, erro })
+  ouvintesAvisos.forEach((f) => f())
+}
+export function fecharAviso(id: string) {
+  const i = avisos.findIndex((a) => a.id === id)
+  if (i >= 0) avisos.splice(i, 1)
+  ouvintesAvisos.forEach((f) => f())
+}
+export function useAvisosIA() {
+  const [, set] = useState(0)
+  useEffect(() => {
+    const f = () => set((n) => n + 1)
+    ouvintesAvisos.add(f)
+    return () => { ouvintesAvisos.delete(f) }
+  }, [])
+  return [...avisos]
+}
+
+const PRONTO: Partial<Record<AcaoIA, string>> = {
+  cardapioCasa: '🥗 O cardápio da semana ficou pronto.',
+  ajustarCardapio: '🥗 O cardápio foi ajustado.',
+  listaMercado: '🛒 A lista de mercado foi atualizada.',
+  receitas: '👩‍🍳 As receitas e marmitas ficaram prontas (aba Cardápio).',
+  trocarRefeicao: '🔁 A refeição foi trocada no cardápio.',
+  nota: '🧾 A nota fiscal foi conferida (aba Mercado).',
+  corpo: '📸 A avaliação das fotos ficou pronta (aba Perfil).',
+  relatorio: '📊 A análise do mês ficou pronta (aba Relatório).',
+  coach: '💪 A mensagem do coach chegou (aba Hoje).',
+  chat: '💬 O coach respondeu (aba Coach).',
+}
+
+/** Retoma os pedidos que ficaram pendentes (app fechado ou em segundo plano). */
+export function retomarTarefas() {
+  if (NO_CLAUDE) return
+  const cab = cabecalhoConta()
+  if (!cab) return
+  const lista = lerTarefas()
+  const validas = lista.filter((t) => Date.now() - t.criadoEm < 24 * 60 * 60 * 1000)
+  if (validas.length !== lista.length) gravarTarefas(validas)
+  for (const t of validas) {
+    if (acompanhando.has(t.id)) continue
+    acompanhar<unknown>(cab, t)
+      .then(() => { const m = PRONTO[t.acao]; if (m && t.aplicar) novoAviso(m) })
+      .catch((e) => novoAviso(e instanceof ErroIA ? e.message : 'Um pedido à IA não terminou. Tente de novo.', true))
+  }
+}
+
+/** Avisa o servidor que a pessoa saiu do app (para notificar quando ficar pronto) ou voltou. */
+function avisarServidor(cancelar: boolean) {
+  const cab = cabecalhoConta()
+  const ids = lerTarefas().map((t) => t.id)
+  if (!cab || !ids.length) return
+  fetch('/api/ia-avisar', { method: 'POST', headers: cab, body: JSON.stringify({ ids, cancelar }), keepalive: true }).catch(() => {})
+}
+
+export function iniciarTarefas() {
+  if (NO_CLAUDE) return
+  retomarTarefas()
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') avisarServidor(false)
+    else { avisarServidor(true); retomarTarefas() }
+  })
+  window.addEventListener('pagehide', () => avisarServidor(false))
+}
+
+export async function pedirIA<T>(acao: AcaoIA, contexto: unknown, opcoes: { imagens?: string[]; texto?: string; longo?: boolean; aplicar?: Aplicar } = {}): Promise<T> {
+  if (NO_CLAUDE) return aplicarResultado(opcoes.aplicar, await pedirClaude<T>(acao, contexto, opcoes))
   const cab = cabecalhoConta()
   if (!cab) throw new ErroIA('Entre na sua conta para usar a IA.')
   // Tudo vai pela fila (sem o limite de 30 s das funções normais), desde que o
@@ -43,7 +160,7 @@ export async function pedirIA<T>(acao: AcaoIA, contexto: unknown, opcoes: { imag
     resp = await fetch('/api/ia', {
       method: 'POST',
       headers: cab,
-      body: JSON.stringify({ acao, contexto, ...opcoes }),
+      body: JSON.stringify({ acao, contexto, imagens: opcoes.imagens, texto: opcoes.texto }),
     })
   } catch {
     throw new ErroIA('Sem conexão com a internet.')
@@ -58,13 +175,13 @@ export async function pedirIA<T>(acao: AcaoIA, contexto: unknown, opcoes: { imag
     if (resp.status === 429 && !json.erro) throw new ErroIA('Muitos pedidos seguidos. Espere um minuto e tente de novo.')
     throw new ErroIA(json.erro ?? `Erro ${resp.status}`)
   }
-  return json.resultado as T
+  return aplicarResultado(opcoes.aplicar, json.resultado as T)
 }
 
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 /** Pedido demorado: o servidor processa em segundo plano e o app consulta até ficar pronto. */
-async function pedirIALongo<T>(cab: Record<string, string>, acao: AcaoIA, contexto: unknown, opcoes: { imagens?: string[]; texto?: string }): Promise<T> {
+async function pedirIALongo<T>(cab: Record<string, string>, acao: AcaoIA, contexto: unknown, opcoes: { imagens?: string[]; texto?: string; aplicar?: Aplicar }): Promise<T> {
   const id = crypto.randomUUID()
   try {
     const r = await fetch('/api/ia-longo', { method: 'POST', headers: cab, body: JSON.stringify({ id, acao, contexto, imagens: opcoes.imagens, texto: opcoes.texto }) })
@@ -73,21 +190,40 @@ async function pedirIALongo<T>(cab: Record<string, string>, acao: AcaoIA, contex
   } catch (e) {
     throw e instanceof ErroIA ? e : new ErroIA('Sem conexão com a internet.')
   }
-  const limite = Date.now() + 8 * 60 * 1000
-  await espera(1500)
-  while (Date.now() < limite) {
-    try {
-      const r = await fetch(`/api/ia-status?id=${id}`, { headers: cab, cache: 'no-store' })
-      const j = await r.json()
-      if (r.status === 401) { sessaoExpirou(); throw new ErroIA('Sua sessão expirou. Entre de novo na sua conta.') }
-      if (j.status === 'ok') return j.resultado as T
-      if (j.status === 'erro' || j.erro) throw new ErroIA(j.erro ?? 'A IA não conseguiu responder.')
-    } catch (e) {
-      if (e instanceof ErroIA) throw e
+  const t: Tarefa = { id, acao, criadoEm: Date.now(), aplicar: opcoes.aplicar }
+  gravarTarefas([...lerTarefas(), t])
+  // Se a pessoa já saiu do app enquanto enviava, pede para avisar.
+  if (document.visibilityState === 'hidden') avisarServidor(false)
+  return acompanhar<T>(cab, t)
+}
+
+/** Consulta o pedido até ficar pronto e aplica o resultado. Continua de onde parou ao voltar ao app. */
+async function acompanhar<T>(cab: Record<string, string>, t: Tarefa): Promise<T> {
+  acompanhando.add(t.id)
+  try {
+    await espera(1500)
+    for (;;) {
+      let j: { status?: string; resultado?: T; erro?: string } | undefined
+      try {
+        const r = await fetch(`/api/ia-status?id=${t.id}`, { headers: cab, cache: 'no-store' })
+        if (r.status === 401) { sessaoExpirou(); tirarTarefa(t.id); throw new ErroIA('Sua sessão expirou. Entre de novo na sua conta.') }
+        j = await r.json()
+      } catch (e) {
+        if (e instanceof ErroIA) throw e
+      }
+      if (j?.status === 'ok') {
+        const res = aplicarResultado(t.aplicar, j.resultado as T)
+        tirarTarefa(t.id)
+        return res
+      }
+      if (j && (j.status === 'erro' || j.erro)) { tirarTarefa(t.id); throw new ErroIA(j.erro ?? 'A IA não conseguiu responder.') }
+      // O servidor desiste em 15 min; com folga, para de esperar em 20.
+      if (Date.now() - t.criadoEm > 20 * 60 * 1000) { tirarTarefa(t.id); throw new ErroIA('A IA demorou demais para responder. Tente de novo em alguns minutos.') }
+      await espera(document.visibilityState === 'hidden' ? 5000 : 1500)
     }
-    await espera(1200)
+  } finally {
+    acompanhando.delete(t.id)
   }
-  throw new ErroIA('A IA demorou demais para responder. Tente de novo em alguns minutos.')
 }
 
 /** Extrai o JSON da resposta (mesmo se vier com texto em volta). */

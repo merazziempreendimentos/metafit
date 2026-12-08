@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { reduzirFoto } from '../lib/store'
-import { ErroIA } from '../lib/ia'
+import { ErroIA, useTarefas, type AcaoIA } from '../lib/ia'
 
 /** Botão que abre a câmera/galeria e devolve a foto reduzida. */
 export function BotaoFoto({ rotulo, aoEscolher, max = 1024, className = '' }: { rotulo: ReactNode; aoEscolher: (url: string) => void; max?: number; className?: string }) {
@@ -16,9 +16,13 @@ export function BotaoFoto({ rotulo, aoEscolher, max = 1024, className = '' }: { 
   )
 }
 
-/** Executa um pedido à IA controlando carregando/erro. */
-export function useIA() {
-  const [carregando, setCarregando] = useState(false)
+/** Estado de um pedido à IA. Com `acao`, também mostra "carregando" para pedidos dessa ação
+ * que continuam em segundo plano (depois de trocar de aba ou reabrir o app). */
+export function useIA(acao?: AcaoIA, filtro?: (dados: any) => boolean) { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const tarefas = useTarefas()
+  const emFundo = !!acao && tarefas.some((t) => t.acao === acao && (!filtro || filtro(t.aplicar?.dados)))
+  const [carregandoLocal, setCarregando] = useState(false)
+  const carregando = carregandoLocal || emFundo
   const [erro, setErro] = useState<string>()
   async function rodar<T>(fn: () => Promise<T>): Promise<T | undefined> {
     setCarregando(true)

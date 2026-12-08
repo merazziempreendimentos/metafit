@@ -1,9 +1,13 @@
 import { useMemo, useState } from 'react'
 import { acoes, dadosDe, hojeISO, useEstado } from '../lib/store'
 import { estatisticasDoMes } from '../lib/relatorio'
-import { contextoPerfil, pedirIA } from '../lib/ia'
+import { contextoPerfil, pedirIA, registrarAplicador } from '../lib/ia'
 import type { Perfil, RelatorioIA } from '../lib/types'
 import { Erro, useIA } from './comum'
+
+registrarAplicador<RelatorioIA, { perfilId: string; mes: string }>('relatorio', (r, d) => {
+  acoes.atualizarDados(d.perfilId, (x) => ({ ...x, relatorios: { ...x.relatorios, [d.mes]: r } }))
+})
 
 const nomeMes = (m: string) => new Date(m + '-15T12:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }).replace(/^./, (c) => c.toUpperCase())
 const pct = (x: number) => `${Math.round(x * 100)}%`
@@ -43,14 +47,13 @@ export function Relatorio({ perfil }: { perfil: Perfil }) {
   const est = estatisticasDoMes(e, perfil, mes, hoje)
   const casal = e.perfis.filter((p) => p.onboardingCompleto).map((p) => ({ p, est: estatisticasDoMes(e, p, mes, hoje) }))
   const analise = d.relatorios?.[mes]
-  const ia = useIA()
+  const ia = useIA('relatorio', (d) => d?.perfilId === perfil.id)
 
   async function analisar() {
-    const r = await ia.rodar(() => pedirIA<RelatorioIA>('relatorio', {
+    await ia.rodar(() => pedirIA<RelatorioIA>('relatorio', {
       pessoa: contextoPerfil(perfil), mes: nomeMes(mes), mesEmAndamento: mes === hoje.slice(0, 7), numeros: est,
       par: casal.filter((x) => x.p.id !== perfil.id).map((x) => ({ nome: x.p.nome.split(' ')[0], score: x.est.score, treinos: x.est.treinos.feitos, refeicoes: x.est.refeicoes.registradas })),
-    }))
-    if (r) acoes.atualizarDados(perfil.id, (x) => ({ ...x, relatorios: { ...x.relatorios, [mes]: r } }))
+    }, { aplicar: { nome: 'relatorio', dados: { perfilId: perfil.id, mes } } }))
   }
 
   const barras: [string, number, string][] = [

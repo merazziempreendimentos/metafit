@@ -16,11 +16,11 @@ export async function chavesVapid(): Promise<{ publicKey: string; privateKey: st
 
 export type Assinatura = { pessoaId: string; casaId?: string; subscription: wp.PushSubscription; criadaEm: number }
 
-export async function enviarPush(a: Assinatura, titulo: string, corpo: string, url = '/'): Promise<'ok' | 'expirada' | 'erro'> {
+export async function enviarPush(a: Assinatura, titulo: string, corpo: string, url = '/', tag?: string): Promise<'ok' | 'expirada' | 'erro'> {
   const { publicKey, privateKey } = await chavesVapid()
   try {
-    await webpush.sendNotification(a.subscription, JSON.stringify({ titulo, corpo, url }), {
-      vapidDetails: { subject: 'https://eloquent-banoffee-9b6633.netlify.app', publicKey, privateKey },
+    await webpush.sendNotification(a.subscription, JSON.stringify({ titulo, corpo, url, tag }), {
+      vapidDetails: { subject: 'https://parfitapp.netlify.app', publicKey, privateKey },
       TTL: 60 * 60,
     })
     return 'ok'

@@ -5,6 +5,7 @@ import App from './App'
 import { iniciarSincronizacao } from './lib/sync'
 import { NO_CLAUDE } from './lib/claude'
 import { iniciarNuvem } from './lib/nuvem'
+import { iniciarTarefas } from './lib/ia'
 
 if (NO_CLAUDE) {
   // Dentro do Claude não há janelas de confirmação/alerta: confirma direto.
@@ -13,6 +14,7 @@ if (NO_CLAUDE) {
   iniciarNuvem()
 } else {
   iniciarSincronizacao()
+  iniciarTarefas()
 }
 
 createRoot(document.getElementById('root')!).render(

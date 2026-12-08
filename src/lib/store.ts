@@ -50,6 +50,9 @@ export function useEstado(): Estado {
   return estado
 }
 
+/** Estado atual, fora de componentes (para aplicar resultados da IA). */
+export const lerEstado = () => estado
+
 export const hojeISO = () => new Date().toLocaleDateString('sv-SE')
 
 export const acoes = {

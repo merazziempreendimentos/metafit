@@ -145,3 +145,9 @@ code { background: #1a1a1a; padding: 1px 5px; border-radius: 6px; font-size: 12p
 .tela-entrar .opcoes button { flex: 1; }
 .codigo-convite { font-size: 28px; font-weight: 800; letter-spacing: 4px; color: var(--verde); }
 .quebra { word-break: break-all; display: block; margin: 6px 0; }
+
+/* Avisos de pedidos à IA que terminaram com o app fechado */
+.avisos-ia { position: sticky; top: 0; z-index: 20; display: grid; gap: 6px; padding: 8px 12px 0; }
+.aviso-ia { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #CCFF00; color: #262626; border-radius: 12px; padding: 10px 12px; font-weight: 600; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+.aviso-ia.erro { background: #f87171; color: #fff; }
+.aviso-ia button { flex: none; }

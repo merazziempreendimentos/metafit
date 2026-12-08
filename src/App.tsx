@@ -10,6 +10,7 @@ import { Relatorio } from './screens/Relatorio'
 import { Chat } from './screens/Chat'
 import { Entrar, QuemSouEu } from './screens/Entrar'
 import { NO_CLAUDE } from './lib/claude'
+import { fecharAviso, useAvisosIA } from './lib/ia'
 
 const ABAS = [
   { id: 'hoje', nome: 'Hoje', icone: '🏠' },
@@ -21,6 +22,22 @@ const ABAS = [
   { id: 'perfil', nome: 'Perfil', icone: '👤' },
 ] as const
 type Aba = (typeof ABAS)[number]['id']
+
+/** Pedidos à IA que terminaram enquanto o app estava fechado ou em segundo plano. */
+function AvisosIA() {
+  const lista = useAvisosIA()
+  if (!lista.length) return null
+  return (
+    <div className="avisos-ia">
+      {lista.map((a) => (
+        <div key={a.id} className={`aviso-ia ${a.erro ? 'erro' : ''}`}>
+          <span>{a.texto}</span>
+          <button className="sec pequeno" onClick={() => fecharAviso(a.id)} aria-label="Fechar">✕</button>
+        </div>
+      ))}
+    </div>
+  )
+}
 
 export default function App() {
   const e = useEstado()
@@ -49,6 +66,7 @@ export default function App() {
 
   return (
     <>
+      <AvisosIA />
       <nav className="perfis">
         {e.perfis.map((p) => (
           <button key={p.id} className={p.id === ativo.id ? 'sel' : ''} onClick={() => acoes.ativar(p.id)}>{p.nome.split(' ')[0]}</button>
