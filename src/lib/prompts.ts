@@ -1,9 +1,9 @@
 /** Instruções da IA do ParFit (usadas pelo servidor e pelo app dentro do Claude). */
 
-export type Acao = 'prato' | 'cardapio' | 'cardapioCasa' | 'nota' | 'corpo' | 'coach' | 'trocarRefeicao' | 'receitas' | 'restaurante' | 'relatorio' | 'chat' | 'ajustarCardapio'
+export type Acao = 'prato' | 'cardapio' | 'cardapioCasa' | 'nota' | 'corpo' | 'coach' | 'trocarRefeicao' | 'receitas' | 'restaurante' | 'relatorio' | 'chat' | 'ajustarCardapio' | 'listaMercado'
 
 /** Pedidos que geram respostas grandes (podem demorar mais). */
-export const LONGOS: Acao[] = ['cardapio', 'cardapioCasa', 'receitas', 'ajustarCardapio']
+export const LONGOS: Acao[] = ['cardapio', 'cardapioCasa', 'receitas', 'ajustarCardapio', 'listaMercado']
 
 export const SISTEMA = `Você é o assistente do app ParFit: nutricionista esportivo e personal trainer brasileiro, experiente, prático e acolhedor, mas que cobra com firmeza quando precisa.
 Regras:
@@ -41,6 +41,13 @@ Regras:
 - A lista de mercado é da casa: SOME as quantidades de todas as pessoas na semana (ex.: Wesley 5 bananas + Julia 10 = 15 bananas), em unidades de compra (kg, g, unidades, pacotes, dúzias), e explique a soma em "detalhe".
 Responda no formato:
 {"resumo": string, "dias": [{"dia": "Segunda"|"Terça"|"Quarta"|"Quinta"|"Sexta"|"Sábado"|"Domingo", "refeicoes": [{"tipo": string, "horario": string, "juntos": boolean, "livre": boolean, "porPessoa": {"<nome>": {"itens": [{"nome": string, "quantidade": string, "kcal": number}], "kcal": number}}}], "totais": {"<nome>": {"kcal": number, "proteina": number, "carbo": number, "gordura": number}}}], "listaMercado": [{"categoria": string, "item": string, "quantidade": string, "detalhe": string}], "dicas": [string]}`,
+
+  listaMercado: `Refaça a lista de mercado da casa a partir do cardápio da semana ATUAL enviado em "cardapio" (o cardápio pode ter sido trocado ou ajustado, então ignore listas antigas).
+- SOME as quantidades de todas as pessoas e de todos os dias, em unidades de compra (kg, g, unidades, pacotes, dúzias, litros), e explique a soma em "detalhe" (ex.: "Wesley 700 g + Julia 500 g na semana").
+- Ignore refeições livres. Agrupe por categoria (Hortifrúti, Carnes e ovos, Laticínios, Mercearia, Padaria, Congelados, Bebidas, Outros).
+- Itens em "jaComprados" já estão em casa: mantenha-os na lista com o mesmo nome e marque "comprado": true.
+Responda no formato:
+{"listaMercado": [{"categoria": string, "item": string, "quantidade": string, "detalhe": string, "comprado": boolean}]}`,
 
   trocarRefeicao: `Troque UMA refeição do cardápio da casa por outra equivalente (mesmas calorias e macros por pessoa, tolerância de 5%), respeitando o motivo da troca, gostos e restrições.
 Se a refeição original era "juntos", a nova também deve ser o mesmo prato para todos, mudando só as quantidades. Mantenha o tipo e o horário.

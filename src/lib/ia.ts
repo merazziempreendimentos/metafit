@@ -4,7 +4,7 @@ import type { Perfil } from './types'
 import { NO_CLAUDE, paraBlob, usarSample } from './claude'
 import { INSTRUCOES, LONGOS, SISTEMA } from './prompts'
 
-export type AcaoIA = 'prato' | 'cardapio' | 'cardapioCasa' | 'nota' | 'corpo' | 'coach' | 'trocarRefeicao' | 'receitas' | 'restaurante' | 'relatorio' | 'chat' | 'ajustarCardapio'
+export type AcaoIA = 'prato' | 'cardapio' | 'cardapioCasa' | 'nota' | 'corpo' | 'coach' | 'trocarRefeicao' | 'receitas' | 'restaurante' | 'relatorio' | 'chat' | 'ajustarCardapio' | 'listaMercado'
 
 export class ErroIA extends Error {}
 

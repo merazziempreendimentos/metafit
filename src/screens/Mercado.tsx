@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { acoes, dadosDe, hojeISO, useEstado } from '../lib/store'
 import { contextoPerfil, pedirIA } from '../lib/ia'
-import type { Compra, Perfil } from '../lib/types'
+import type { CardapioCasa, Compra, Perfil } from '../lib/types'
 import { planoDaPessoa } from '../lib/cardapio'
 import { BotaoFoto, Carregando, Erro, useIA } from './comum'
 
@@ -13,6 +13,20 @@ export function Mercado({ perfil }: { perfil: Perfil }) {
   const lista = casa?.listaMercado ?? plano?.listaMercado ?? []
   const [nota, setNota] = useState<string>()
   const ia = useIA()
+  const iaLista = useIA()
+  const [aviso, setAviso] = useState<string>()
+
+  async function atualizarLista() {
+    if (!casa) return
+    const r = await iaLista.rodar(() => pedirIA<{ listaMercado: CardapioCasa['listaMercado'] }>('listaMercado', {
+      pessoas: casa.pessoas.map((x) => x.nome),
+      cardapio: casa.dias.map((d) => ({ dia: d.dia, refeicoes: d.refeicoes.filter((x) => !x.livre).map((x) => ({ tipo: x.tipo, porPessoa: Object.fromEntries(Object.entries(x.porPessoa).map(([n, v]) => [n, v.itens.map((i) => `${i.nome} ${i.quantidade}`)])) })) })),
+      jaComprados: casa.listaMercado.filter((i) => i.comprado).map((i) => i.item),
+    }, { longo: true }))
+    if (!r || !Array.isArray(r.listaMercado) || !r.listaMercado.length) return
+    acoes.salvarCardapioCasa({ ...casa, listaMercado: r.listaMercado.map((i) => ({ ...i, comprado: !!i.comprado })) })
+    setAviso(`✅ Lista atualizada pelo cardápio desta semana (${r.listaMercado.length} itens).`)
+  }
   const categorias = [...new Set(lista.map((i) => i.categoria))]
   const ultima = d.compras.at(-1)
 
@@ -43,6 +57,14 @@ export function Mercado({ perfil }: { perfil: Perfil }) {
     <div className="tela">
       <h1>Mercado</h1>
       {casa && <p className="nota">Lista da casa ({casa.pessoas.map((x) => x.nome).join(' + ')}), com as quantidades somadas.</p>}
+      {casa && casa.dias.length > 0 && (
+        <div className="opcoes">
+          <button className="sec" disabled={iaLista.carregando} onClick={() => { setAviso(undefined); atualizarLista() }}>{iaLista.carregando ? 'Atualizando…' : '🔄 Atualizar pelo cardápio atual'}</button>
+        </div>
+      )}
+      {aviso && <p className="nota">{aviso}</p>}
+      <Erro texto={iaLista.erro} />
+      {iaLista.carregando && <Carregando texto="A IA está refazendo a lista de mercado pelo cardápio atual (cerca de 1 minuto; mantenha o app aberto)…" />}
       {lista.length === 0 ? <p className="nota">Gere o cardápio da semana e a lista de mercado aparece aqui.</p> : (
         <>
           <p className="nota">{lista.filter((i) => i.comprado).length} de {lista.length} itens marcados</p>
