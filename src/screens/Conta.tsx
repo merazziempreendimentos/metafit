@@ -55,7 +55,7 @@ export function ContaCartao() {
             <p className="codigo-convite">{s.casa?.convite}</p>
             <div className="opcoes">
               <button onClick={tentar(async () => {
-                if (navigator.share) await navigator.share({ title: 'MetaFit', text: 'Entra na nossa casa no MetaFit:', url: linkConvite })
+                if (navigator.share) await navigator.share({ title: 'MatFit', text: 'Entra na nossa casa no MatFit:', url: linkConvite })
                 else { await navigator.clipboard.writeText(linkConvite); setOk('Link copiado ✓') }
               })}>Compartilhar convite</button>
             </div>

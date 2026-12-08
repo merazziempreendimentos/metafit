@@ -22,7 +22,7 @@ export function CameraTimer({ pose, aoCapturar, aoFechar }: { pose: string; aoCa
         if (video.current) { video.current.srcObject = s; video.current.play().catch(() => {}) }
         setErro(undefined)
       })
-      .catch(() => setErro('Não consegui abrir a câmera. Permita o acesso à câmera para o MetaFit nos Ajustes do iPhone, ou escolha uma foto da galeria.'))
+      .catch(() => setErro('Não consegui abrir a câmera. Permita o acesso à câmera para o MatFit nos Ajustes do iPhone, ou escolha uma foto da galeria.'))
     return () => { cancelado = true; stream?.getTracks().forEach((t) => t.stop()) }
   }, [frontal])
 

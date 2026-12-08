@@ -15,8 +15,8 @@ export default defineConfig({
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       workbox: { importScripts: ['push-sw.js'], navigateFallbackDenylist: [/^\/api\//] },
       manifest: {
-        name: 'MetaFit',
-        short_name: 'MetaFit',
+        name: 'MatFit',
+        short_name: 'MatFit',
         description: 'Nutrição, treinos e metas do casal',
         lang: 'pt-BR',
         theme_color: '#262626',

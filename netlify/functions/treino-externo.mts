@@ -3,7 +3,7 @@ import { getStore } from '@netlify/blobs'
 import { contas, lerUsuario, prefixoCasa, sha } from '../lib/conta.mts'
 
 /**
- * Recebe treinos enviados por um Atalho do iPhone (Apple Watch → Saúde → Atalho → MetaFit).
+ * Recebe treinos enviados por um Atalho do iPhone (Apple Watch → Saúde → Atalho → MatFit).
  * Corpo JSON: { "esporte": "Funcional", "minutos": 50, "kcal": 420 }
  * A chave pessoal do Atalho (gerada em Treinos, no app) vai em ?chave= na URL.
  */

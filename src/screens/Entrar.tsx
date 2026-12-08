@@ -41,7 +41,7 @@ export function Entrar() {
 
   return (
     <div className="tela-entrar">
-      <h1 className="marca">Meta<span>Fit</span></h1>
+      <h1 className="marca">Mat<span>Fit</span></h1>
       <p className="nota">Sua dieta, seus treinos e seu coach com IA, no iPhone e no computador.</p>
       <div className="opcoes">
         <button type="button" className={modo === 'entrar' ? 'sel' : ''} onClick={() => setModo('entrar')}>Entrar</button>
@@ -72,7 +72,7 @@ export function Entrar() {
         {modo === 'criar' && e.codigoIA && <p className="nota">Seus dados deste aparelho e da casa vão junto para a conta.</p>}
         <button disabled={enviando}>{enviando ? 'Aguarde…' : modo === 'entrar' ? 'Entrar' : 'Criar conta'}</button>
         <Erro texto={erro} />
-        {modo === 'entrar' && <p className="nota">Esqueceu a senha? Peça a quem administra o MetaFit para criar uma nova.</p>}
+        {modo === 'entrar' && <p className="nota">Esqueceu a senha? Peça a quem administra o MatFit para criar uma nova.</p>}
       </form>
     </div>
   )

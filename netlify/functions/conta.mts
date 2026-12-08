@@ -6,7 +6,7 @@ import {
 } from '../lib/conta.mts'
 
 /**
- * Contas do MetaFit: /api/conta/<ação>
+ * Contas do MatFit: /api/conta/<ação>
  *   cadastrar, entrar, sair, eu, convite, entrar-casa, trocar-senha, atalho,
  *   admin-usuarios, admin-senha (só administradores)
  */

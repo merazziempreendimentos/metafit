@@ -4,7 +4,7 @@ const instalado = () => window.matchMedia('(display-mode: standalone)').matches 
 
 export function suporteNotificacoes(): { ok: boolean; motivo?: string } {
   if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
-    return { ok: false, motivo: instalado() ? 'Este iPhone não suporta notificações de apps da web. Atualize o iOS para 16.4 ou mais novo.' : 'Abra o MetaFit pelo ícone da tela de início (não pelo Safari) para ativar as notificações.' }
+    return { ok: false, motivo: instalado() ? 'Este iPhone não suporta notificações de apps da web. Atualize o iOS para 16.4 ou mais novo.' : 'Abra o MatFit pelo ícone da tela de início (não pelo Safari) para ativar as notificações.' }
   }
   return { ok: true }
 }
@@ -24,7 +24,7 @@ export async function ativarNotificacoes(): Promise<string> {
   const cab = cabecalhoConta()
   if (!cab) throw new Error('Entre na sua conta primeiro.')
   const perm = await Notification.requestPermission()
-  if (perm !== 'granted') throw new Error('Permissão negada. Libere em Ajustes → Notificações → MetaFit.')
+  if (perm !== 'granted') throw new Error('Permissão negada. Libere em Ajustes → Notificações → MatFit.')
   const { publicKey } = await (await fetch('/api/push', { headers: cab })).json()
   const reg = await navigator.serviceWorker.ready
   const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chaveParaBytes(publicKey) }))

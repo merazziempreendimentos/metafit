@@ -4,7 +4,7 @@ import type { CardapioCasa, PessoaSync, TreinoFeito } from './types'
 
 /**
  * Sincroniza os perfis e o cardápio da casa entre os celulares do casal, usando o
- * servidor do MetaFit. Fotos não sobem: ficam só no celular de quem tirou.
+ * servidor do MatFit. Fotos não sobem: ficam só no celular de quem tirou.
  */
 const enviados: Record<string, number> = {}
 let cardapioEnviado = 0

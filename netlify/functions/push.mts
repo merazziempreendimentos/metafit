@@ -15,7 +15,7 @@ export default async (req: Request) => {
   const chave = `sub/${u.perfilId}/${btoa(corpo.subscription.endpoint).replace(/[^\w]/g, '').slice(-40)}`
   const a: Assinatura = { pessoaId: u.perfilId, casaId: u.casaId, subscription: corpo.subscription, criadaEm: Date.now() }
   await store.setJSON(chave, a)
-  if (corpo.teste) await enviarPush(a, 'MetaFit 💪', 'Notificações ligadas! Vou lembrar de água, refeições, treinos e medidas.')
+  if (corpo.teste) await enviarPush(a, 'MatFit 💪', 'Notificações ligadas! Vou lembrar de água, refeições, treinos e medidas.')
   return Response.json({ ok: true })
 }
 
