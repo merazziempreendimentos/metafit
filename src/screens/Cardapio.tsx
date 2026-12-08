@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { acoes, dadosDe, hojeISO, lerEstado, useEstado } from '../lib/store'
 import { avisoDe, contextoPerfil, pedirIA, registrarAplicador } from '../lib/ia'
+import { despensaParaIA } from '../lib/despensa'
 import { metaBase } from '../lib/calc'
 import { nomesUnicos } from '../lib/cardapio'
 import type { CardapioCasa, Perfil, Receitas, RefeicaoCasa } from '../lib/types'
@@ -17,7 +18,7 @@ function manterTenho(nova: CardapioCasa['listaMercado'] | undefined): CardapioCa
 
 // O que fazer com cada resposta da IA, mesmo se ela chegar com o app reaberto.
 registrarAplicador<NovoCardapio, { pessoas: CardapioCasa['pessoas']; refeicoesJuntos: string[] }>('cardapioCasa', (r, d) => {
-  acoes.salvarCardapioCasa({ ...r, listaMercado: manterTenho(r.listaMercado), geradoEm: hojeISO(), atualizadoEm: Date.now(), pessoas: d.pessoas, refeicoesJuntos: d.refeicoesJuntos })
+  acoes.salvarCardapioCasa({ ...r, listaMercado: manterTenho(r.listaMercado), despensa: lerEstado().cardapioCasa?.despensa, geradoEm: hojeISO(), atualizadoEm: Date.now(), pessoas: d.pessoas, refeicoesJuntos: d.refeicoesJuntos })
 })
 registrarAplicador<Ajuste, { pessoas: { id: string; nome: string }[] }>('ajustarCardapio', (r, d) => {
   const c = lerEstado().cardapioCasa
@@ -60,6 +61,7 @@ export function Cardapio({ perfil }: { perfil: Perfil }) {
   const [dia, setDia] = useState(hojeIdx())
   const [pedido, setPedido] = useState('')
   const [incluidos, setIncluidos] = useState<string[]>(c?.pessoas.map((x) => x.id).filter((id) => nomes[id]) ?? prontos.map((p) => p.id))
+  const [usarDespensa, setUsarDespensa] = useState(true)
   const [juntos, setJuntos] = useState<string[]>(c?.refeicoesJuntos ?? ['Almoço', 'Jantar'])
   const [verTodos, setVerTodos] = useState(false)
   const [trocando, setTrocando] = useState<{ idx: number; motivo: string }>()
@@ -77,6 +79,7 @@ export function Cardapio({ perfil }: { perfil: Perfil }) {
       pessoas: pessoas.map((p) => ({ ...contextoPerfil(p), nome: nomes[p.id] })),
       refeicoesJuntos: c.refeicoesJuntos,
       cardapioAtual: { resumo: c.resumo, dias: c.dias },
+      despensa: despensaParaIA(c),
     }, { texto: textoPedido, longo: true, aplicar: { nome: 'ajustarCardapio', dados: { pessoas: pessoas.map((p) => ({ id: p.id, nome: nomes[p.id] })) } } }))
     if (!r) return
     setAjuste('')
@@ -116,7 +119,8 @@ export function Cardapio({ perfil }: { perfil: Perfil }) {
       pedirIA<NovoCardapio>('cardapioCasa', {
         pessoas: pessoas.map((p) => ({ ...contextoPerfil(p), nome: nomes[p.id] })),
         refeicoesJuntos: juntos,
-        temEmCasa: c?.listaMercado.filter((i) => i.temEmCasa).map((i) => i.item),
+        despensa: despensaParaIA(c),
+        priorizarDespensa: usarDespensa && !!c?.despensa?.length,
         cardapioAnterior: c ? c.dias.map((x) => ({ dia: x.dia, refeicoes: x.refeicoes.map((y) => `${y.tipo}: ${Object.values(y.porPessoa)[0]?.itens.map((i) => i.nome).join(', ')}`) })) : undefined,
         ultimaCompra: pessoas.map((p) => dadosDe(e, p.id).compras.at(-1)).filter(Boolean).map((x) => ({ itens: x!.itens.map((i) => i.nome), faltaram: x!.faltaram }))[0],
         refeicoesForaDoPlanoRecentes: pessoas.flatMap((p) => dadosDe(e, p.id).refeicoes.filter((x) => !x.dentroDoPlano).slice(-5).map((x) => `${nomes[p.id]}: ${x.descricao}`)),
@@ -240,7 +244,10 @@ export function Cardapio({ perfil }: { perfil: Perfil }) {
           {REFEICOES.map((x) => <button key={x} className={juntos.includes(x) ? 'sel' : ''} onClick={() => setJuntos(alterna(juntos, x))}>{x}</button>)}
         </div>
         <textarea placeholder="Opcional: algum pedido? (ex.: mais opções de marmita, sem peixe esta semana, refeição livre no domingo)" value={pedido} onChange={(ev) => setPedido(ev.target.value)} />
-        <button disabled={ia.carregando || !incluidos.length} onClick={gerar}>{ia.carregando ? 'Montando…' : c ? 'Gerar de novo' : 'Gerar cardápio da semana'}</button>
+        {!!c?.despensa?.length && (
+          <label className="check"><input type="checkbox" checked={usarDespensa} onChange={(ev) => setUsarDespensa(ev.target.checked)} /> Montar com o que tenho em casa ({c.despensa.length} itens na aba Mercado) e pôr na lista só o que falta</label>
+        )}
+        <button disabled={ia.carregando || !incluidos.length} onClick={gerar}>{ia.carregando ? 'Montando…' : usarDespensa && c?.despensa?.length ? 'Gerar cardápio com o que tenho em casa' : c ? 'Gerar de novo' : 'Gerar cardápio da semana'}</button>
         <Erro texto={ia.erro} />
       </div>
       {iaAjuste.carregando && <Carregando texto="A IA está ajustando o cardápio da semana (cerca de 1 minuto)…" />}

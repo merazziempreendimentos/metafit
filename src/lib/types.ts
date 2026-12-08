@@ -134,6 +134,7 @@ export type Compra = {
   besteiras: { item: string; orientacao: string }[]
   ajustesCardapio: string[]
   resumo: string
+  paraDespensa?: { item: string; quantidade?: string; categoria?: string }[]
 }
 
 export type AvaliacaoCorpo = {
@@ -210,7 +211,11 @@ export type CardapioCasa = {
   listaMercado: (ItemMercado & { detalhe?: string })[]
   dicas: string[]
   receitas?: Receitas
+  /** O que a casa tem agora (compras feitas, conferidas pela nota ou marcadas como "tenho em casa"). */
+  despensa?: ItemDespensa[]
 }
+
+export type ItemDespensa = { item: string; quantidade?: string; categoria?: string; em: string }
 
 export type Receitas = {
   marmitas: { nome: string; quando: string; rendimento: string; ingredientes: string[]; passos: string[]; armazenamento: string }[]

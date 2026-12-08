@@ -38,7 +38,8 @@ Regras:
 - Repita preparos para facilitar cozinhar em lote, mas varie o suficiente.
 - Use a "agendaTreinosDaSemana" de cada pessoa: nos dias de treino, coloque um pré-treino leve 60 a 90 min antes do horário (carboidrato de fácil digestão + um pouco de proteína) e uma refeição pós-treino com proteína e carboidrato; distribua mais carboidrato nos dias e horários de treino e um pouco menos nos dias de descanso, mantendo a média semanal da meta. Treino de manhã cedo pede café da manhã reforçado depois; treino à noite pede jantar como pós-treino. Indique no "tipo" quando a refeição for pré ou pós-treino (ex.: "Lanche da tarde (pré-treino)").
 - Use exatamente os nomes das pessoas como chaves em "porPessoa" e "totais".
-- Se vier "temEmCasa", prefira usar esses alimentos que a casa já tem (sem forçar).
+- "despensa" é o que a casa JÁ TEM agora (com quantidades, quando houver). Se "priorizarDespensa" for true, monte a semana a partir desses alimentos: use-os primeiro (principalmente os perecíveis, como carnes, frutas e verduras), e só complete com outros alimentos quando faltar algo para bater as metas ou variar. Se for false, aproveite o que der.
+- A "listaMercado" é a PRÓXIMA COMPRA: só o que falta para cumprir o cardápio, descontando o que já está na despensa. Não liste o que a despensa já cobre; se cobre só parte, liste a diferença e diga em "detalhe" (ex.: "precisa de 1,2 kg; tem 0,9 kg em casa").
 - A lista de mercado é da casa: SOME as quantidades de todas as pessoas na semana (ex.: Wesley 5 bananas + Julia 10 = 15 bananas), em unidades de compra (kg, g, unidades, pacotes, dúzias), e explique a soma em "detalhe".
 Responda no formato:
 {"resumo": string, "dias": [{"dia": "Segunda"|"Terça"|"Quarta"|"Quinta"|"Sexta"|"Sábado"|"Domingo", "refeicoes": [{"tipo": string, "horario": string, "juntos": boolean, "livre": boolean, "porPessoa": {"<nome>": {"itens": [{"nome": string, "quantidade": string, "kcal": number}], "kcal": number}}}], "totais": {"<nome>": {"kcal": number, "proteina": number, "carbo": number, "gordura": number}}}], "listaMercado": [{"categoria": string, "item": string, "quantidade": string, "detalhe": string}], "dicas": [string]}`,
@@ -47,7 +48,7 @@ Responda no formato:
 - SOME as quantidades de todas as pessoas e de todos os dias, em unidades de compra (kg, g, unidades, pacotes, dúzias, litros), e explique a soma em "detalhe" (ex.: "Wesley 700 g + Julia 500 g na semana").
 - Ignore refeições livres. Agrupe por categoria (Hortifrúti, Carnes e ovos, Laticínios, Mercearia, Padaria, Congelados, Bebidas, Outros).
 - Itens em "jaComprados" já foram comprados: mantenha-os na lista com o mesmo nome e marque "comprado": true.
-- Itens em "temEmCasa" a pessoa já tem na despensa: mantenha-os com o mesmo nome e marque "temEmCasa": true.
+- "despensa" é o que a casa já tem: NÃO liste o que ela cobre; se cobre só parte, liste a diferença e explique em "detalhe" (ex.: "precisa de 1,2 kg; tem 0,9 kg em casa").
 Responda no formato:
 {"listaMercado": [{"categoria": string, "item": string, "quantidade": string, "detalhe": string, "comprado": boolean, "temEmCasa": boolean}]}`,
 
@@ -75,8 +76,9 @@ Responda no formato:
 Compare com a lista de mercado enviada: o que foi comprado, o que faltou e o que foi comprado fora da lista.
 Para cada "besteirinha" (doces, salgadinhos, refrigerante, bebida alcoólica, biscoitos etc.), diga quando e quanto pode comer dentro do plano.
 Sugira ajustes no cardápio para o que faltou (substituições com o que foi comprado).
+Em "paraDespensa", liste os alimentos comprados com nome simples e reconhecível (ex.: "PEITO PERU SEARA DEFUMA" vira "Peito de peru defumado"; "FILE PEITO FRANGO LAR" vira "Filé de peito de frango"), a quantidade total comprada (ex.: "1 kg", "2 unidades", "116 g") e a categoria (Hortifrúti, Carnes e ovos, Laticínios, Mercearia, Padaria, Congelados, Bebidas, Outros). Use os mesmos nomes da lista de mercado quando for o mesmo alimento. Não inclua produtos que não são comida (limpeza, higiene).
 Responda no formato:
-{"loja": string, "data": string, "total": number, "itens": [{"nome": string, "quantidade": string, "valor": number}], "faltaram": [string], "foraDaLista": [string], "besteiras": [{"item": string, "orientacao": string}], "ajustesCardapio": [string], "resumo": string}`,
+{"loja": string, "data": string, "total": number, "itens": [{"nome": string, "quantidade": string, "valor": number}], "faltaram": [string], "foraDaLista": [string], "besteiras": [{"item": string, "orientacao": string}], "ajustesCardapio": [string], "resumo": string, "paraDespensa": [{"item": string, "quantidade": string, "categoria": string}]}`,
 
   corpo: `Analise as fotos corporais (frente, lado, costas) para estimar o percentual de gordura corporal visualmente.
 Considere também a estimativa pela fita (método da Marinha), se enviada, e os dados da pessoa.
@@ -93,7 +95,7 @@ Regras:
 - Altere SÓ o que o pedido pede; mantenha o resto igual (mesmos pratos, tipos, horários, "juntos" e "livre").
 - Se o pedido for reduzir/aumentar a quantidade de comida, ajuste as QUANTIDADES (gramas e medida caseira) e as kcal de cada item, de forma proporcional, em TODOS os dias citados (ou todos, se não disser quais). Recalcule kcal das refeições e os totais diários.
 - Se o pedido mudar a meta diária de alguém (ex.: "muita comida", "estou com fome"), devolva a nova meta em "novaMetaKcal" (por nome). Nunca abaixo de 1500 kcal (homens) ou 1200 kcal (mulheres). Se não mudar a meta, devolva {}.
-- Refaça a lista de mercado somando as novas quantidades.
+- Refaça a lista de mercado somando as novas quantidades e descontando o que já está em "despensa" (o que a casa tem). Liste só o que falta comprar.
 - Em "resumoAjuste", explique em 1-2 frases o que mudou.
 - Use exatamente os nomes das pessoas como chaves em "porPessoa", "totais" e "novaMetaKcal".
 Responda no formato:

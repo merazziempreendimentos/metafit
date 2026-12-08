@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { acoes, dadosDe, hojeISO, lerEstado, useEstado } from '../lib/store'
 import { avisoDe, contextoPerfil, pedirIA, registrarAplicador } from '../lib/ia'
 import type { CardapioCasa, Compra, ItemMercado, Perfil } from '../lib/types'
 import { planoDaPessoa } from '../lib/cardapio'
 import { BotaoFoto, Carregando, Erro, useIA } from './comum'
+import { despensaParaIA, estaNaDespensa, juntarDespensa, salvarCasa } from '../lib/despensa'
 
 registrarAplicador<{ listaMercado: CardapioCasa['listaMercado'] }>('listaMercado', (r) => {
   const casa = lerEstado().cardapioCasa
@@ -13,6 +14,16 @@ registrarAplicador<{ listaMercado: CardapioCasa['listaMercado'] }>('listaMercado
 })
 registrarAplicador<Omit<Compra, 'id' | 'data'>, { perfilId: string }>('nota', (r, d) => {
   acoes.atualizarDados(d.perfilId, (x) => ({ ...x, compras: [...x.compras, { ...r, id: crypto.randomUUID(), data: hojeISO() }].slice(-12) }))
+  // O que foi comprado vai para a despensa e sai da lista de compras.
+  const novos = Array.isArray(r.paraDespensa) ? r.paraDespensa : []
+  if (!novos.length) return
+  let saiu = 0
+  salvarCasa((c) => {
+    const despensa = juntarDespensa(c.despensa, novos)
+    const listaMercado = c.listaMercado.filter((i) => { const tem = estaNaDespensa(i.item, novos.map((n) => ({ ...n, em: '' }))); if (tem) saiu++; return !tem })
+    return { ...c, despensa, listaMercado }
+  })
+  return `✅ ${novos.length} itens foram para "Em casa"${saiu ? ` e ${saiu} saíram da lista de compras` : ''}.`
 })
 
 export function Mercado({ perfil }: { perfil: Perfil }) {
@@ -32,7 +43,7 @@ export function Mercado({ perfil }: { perfil: Perfil }) {
       pessoas: casa.pessoas.map((x) => x.nome),
       cardapio: casa.dias.map((d) => ({ dia: d.dia, refeicoes: d.refeicoes.filter((x) => !x.livre).map((x) => ({ tipo: x.tipo, porPessoa: Object.fromEntries(Object.entries(x.porPessoa).map(([n, v]) => [n, v.itens.map((i) => `${i.nome} ${i.quantidade}`)])) })) })),
       jaComprados: casa.listaMercado.filter((i) => i.comprado && !i.temEmCasa).map((i) => i.item),
-      temEmCasa: casa.listaMercado.filter((i) => i.temEmCasa).map((i) => i.item),
+      despensa: despensaParaIA(casa),
     }, { longo: true, aplicar: { nome: 'listaMercado' } }))
     if (r) setAviso(avisoDe(r))
   }
@@ -47,10 +58,39 @@ export function Mercado({ perfil }: { perfil: Perfil }) {
     }) : x)
   }
   const marcar = (idx: number) => mudarItem(idx, (i) => ({ ...i, comprado: !i.comprado, temEmCasa: false }))
-  const tenho = (idx: number) => mudarItem(idx, (i) => ({ ...i, temEmCasa: !i.temEmCasa, comprado: false }))
-  const [verTenho, setVerTenho] = useState(false)
-  const qtdTenho = lista.filter((i) => i.temEmCasa).length
+  const despensa = casa?.despensa ?? []
+  const [verDespensa, setVerDespensa] = useState(false)
+  const [novoItem, setNovoItem] = useState('')
   const aComprar = lista.filter((i) => !i.temEmCasa)
+  // Itens marcados como "tenho em casa" na versão anterior passam para "Em casa".
+  useEffect(() => {
+    if (casa?.listaMercado.some((i) => i.temEmCasa)) salvarCasa((c) => ({ ...c, despensa: juntarDespensa(c.despensa, c.listaMercado.filter((i) => i.temEmCasa)), listaMercado: c.listaMercado.filter((i) => !i.temEmCasa) }))
+  }, [casa])
+  const prontos = lista.filter((i) => i.comprado || i.temEmCasa)
+
+  /** 🏠 Já tenho: vai direto para "Em casa" e sai da compra. */
+  function tenho(idx: number) {
+    salvarCasa((c) => {
+      const i = c.listaMercado[idx]
+      return i ? { ...c, despensa: juntarDespensa(c.despensa, [i]), listaMercado: c.listaMercado.filter((_, j) => j !== idx) } : c
+    })
+  }
+  /** Fim das compras: o que foi marcado vai para "Em casa"; a lista fica só com o que faltou. */
+  function terminarCompras() {
+    salvarCasa((c) => ({
+      ...c,
+      despensa: juntarDespensa(c.despensa, c.listaMercado.filter((i) => i.comprado || i.temEmCasa)),
+      listaMercado: c.listaMercado.filter((i) => !i.comprado && !i.temEmCasa),
+    }))
+    setAviso(`✅ ${prontos.length} ${prontos.length === 1 ? 'item foi' : 'itens foram'} para "Em casa". Agora gere o cardápio da semana com o que vocês têm, na aba Cardápio.`)
+  }
+  const acabou = (nome: string) => salvarCasa((c) => ({ ...c, despensa: (c.despensa ?? []).filter((x) => x.item !== nome) }))
+  function adicionar() {
+    const t = novoItem.trim()
+    if (!t) return
+    salvarCasa((c) => ({ ...c, despensa: juntarDespensa(c.despensa, [{ item: t }]) }))
+    setNovoItem('')
+  }
 
   async function lerNota() {
     if (!nota) return
@@ -78,7 +118,7 @@ export function Mercado({ perfil }: { perfil: Perfil }) {
       {iaLista.carregando && <Carregando texto="A IA está refazendo a lista de mercado pelo cardápio atual (cerca de 1 minuto). Pode sair do app: você recebe uma notificação quando ficar pronta." />}
       {lista.length === 0 ? <p className="nota">Gere o cardápio da semana e a lista de mercado aparece aqui.</p> : (
         <>
-          <p className="nota">{aComprar.filter((i) => i.comprado).length} de {aComprar.length} itens comprados{qtdTenho ? ` · ${qtdTenho} já tem em casa` : ''}. Toque em 🏠 no que você já tem em casa para tirar da compra.</p>
+          <p className="nota">{aComprar.filter((i) => i.comprado).length} de {aComprar.length} itens comprados. Marque o que comprar e toque em 🏠 no que já tem em casa.</p>
           {categorias.map((cat) => {
             const itens = lista.map((i, idx) => ({ i, idx })).filter(({ i }) => i.categoria === cat && !i.temEmCasa)
             if (!itens.length) return null
@@ -96,23 +136,34 @@ export function Mercado({ perfil }: { perfil: Perfil }) {
               </div>
             )
           })}
-          {qtdTenho > 0 && (
-            <div className="cartao">
-              <div className="linha-entre"><h3>🏠 Já tenho em casa ({qtdTenho})</h3><button className="sec pequeno" onClick={() => setVerTenho(!verTenho)}>{verTenho ? 'Esconder' : 'Ver'}</button></div>
-              {verTenho && lista.map((i, idx) => i.temEmCasa && (
-                <div key={idx} className="linha-item">
-                  <span className="item-lista riscado">{i.item} <span className="nota">{i.quantidade}</span></span>
-                  <button className="sec pequeno" onClick={() => tenho(idx)}>Voltar para a compra</button>
-                </div>
-              ))}
-            </div>
+          {casa && prontos.length > 0 && (
+            <button onClick={terminarCompras}>✅ Terminei as compras ({prontos.length} {prontos.length === 1 ? 'item vai' : 'itens vão'} para “Em casa”)</button>
           )}
         </>
       )}
 
+      {casa && (
+        <div className="cartao">
+          <div className="linha-entre"><h3>🏠 Em casa ({despensa.length})</h3><button className="sec pequeno" onClick={() => setVerDespensa(!verDespensa)}>{verDespensa ? 'Esconder' : 'Ver'}</button></div>
+          <p className="nota">O que vocês têm agora. Entra aqui ao terminar as compras, ao conferir a nota fiscal ou ao tocar em 🏠. O próximo cardápio é montado a partir disto, e a lista de mercado passa a ter só o que falta.</p>
+          {verDespensa && despensa.map((x) => (
+            <div key={x.item} className="linha-item">
+              <span className="item-lista">{x.item} {x.quantidade && <span className="nota">{x.quantidade}</span>}</span>
+              <button className="sec pequeno" onClick={() => acabou(x.item)}>Acabou</button>
+            </div>
+          ))}
+          {verDespensa && (
+            <div className="linha-item">
+              <input placeholder="Adicionar (ex.: arroz 2 kg)" value={novoItem} onChange={(ev) => setNovoItem(ev.target.value)} onKeyDown={(ev) => ev.key === 'Enter' && adicionar()} />
+              <button className="sec pequeno" onClick={adicionar}>Adicionar</button>
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="cartao">
         <h3>🧾 Conferir pela nota fiscal</h3>
-        <p className="nota">Depois das compras, fotografe o cupom inteiro, bem iluminado e reto. A IA vê o que faltou, ajusta o cardápio e orienta sobre as besteirinhas.</p>
+        <p className="nota">Depois das compras, fotografe o cupom inteiro, bem iluminado e reto. A IA vê o que faltou, coloca o que foi comprado em “Em casa” e orienta sobre as besteirinhas.</p>
         {nota && <img className="foto-prato" src={nota} alt="nota" />}
         <div className="opcoes"><BotaoFoto max={1600} rotulo={nota ? 'Trocar foto' : 'Fotografar nota fiscal'} aoEscolher={setNota} />{nota && <button className="sec" onClick={() => setNota(undefined)}>🗑️ Remover foto</button>}</div>
         {nota && <button disabled={ia.carregando} onClick={lerNota}>{ia.carregando ? 'Lendo…' : 'Analisar nota'}</button>}
